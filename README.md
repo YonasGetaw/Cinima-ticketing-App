@@ -1,28 +1,21 @@
 # 🎬 CineTix — Cinema Ticketing Platform
 
-A complete cinema ticket booking system made of **two parts**:
+A complete cinema ticket booking system consisting of an **Android Mobile Application**, an **Admin Dashboard**, and a centralized **Backend REST API**.
 
-1. **Mobile App** (customers) — browse movies, pick seats, pay, get a QR ticket.
-2. **Admin Dashboard** (cinema staff/owners) — manage movies, halls, showtimes, bookings, pricing, and view reports.
-
-Both parts talk to a single **Backend REST API** and one shared database.
-
-> Project name is a placeholder — rename `CineTix` to whatever you like.
-
----
+CineTix simplifies cinema ticket booking by allowing customers to browse movies, select seats in real time, make payments, and receive QR-code tickets. Cinema administrators can manage movies, cinemas, halls, showtimes, bookings, staff, payments, and reports from a centralized dashboard.
 
 ## 📑 Table of Contents
 
 1. [Project Overview](#-project-overview)
 2. [Tech Stack](#-tech-stack)
 3. [System Architecture](#-system-architecture)
-4. [Mobile App Features](#-mobile-app-features-customer)
+4. [Mobile Application Features](#-mobile-application-features)
 5. [Admin Dashboard Features](#-admin-dashboard-features)
 6. [Backend API Features](#-backend-api-features)
 7. [Database Design](#-database-design)
 8. [API Endpoints](#-api-endpoints)
-9. [Booking & Payment Flow](#-booking--payment-flow)
-10. [Folder Structure](#-folder-structure)
+9. [Booking and Payment Flow](#-booking-and-payment-flow)
+10. [Project Structure](#-project-structure)
 11. [Getting Started](#-getting-started)
 12. [Environment Variables](#-environment-variables)
 
@@ -30,667 +23,718 @@ Both parts talk to a single **Backend REST API** and one shared database.
 
 ## 🎯 Project Overview
 
-**Problem:** People waste time queuing at cinemas, and cinemas lose money to manual ticketing, double-booked seats, and no sales data.
+### Problem Statement
 
-**Solution:** A mobile app where users book seats in real time, plus an admin dashboard where the cinema controls everything and sees live sales.
+Traditional cinema ticket booking systems often involve:
 
-**Users / Roles**
+- Long queues at cinema ticket counters.
+- Manual ticket management.
+- Double-booked seats.
+- Limited access to movie and showtime information.
+- Lack of centralized sales and performance reports.
 
-| Role | Uses | Can do |
-|------|------|--------|
-| Customer | Mobile app | Browse, book, pay, view tickets, cancel |
-| Cashier / Ticket Scanner | Mobile app (staff mode) or dashboard | Scan QR codes at the door, sell walk-in tickets |
-| Manager | Admin dashboard | Manage movies, showtimes, prices, view reports |
-| Super Admin | Admin dashboard | Everything + manage staff, cinemas, system settings |
+### Proposed Solution
+
+CineTix provides a digital cinema management and ticket booking platform with two main applications:
+
+**1. Customer Mobile Application**
+- Browse available and upcoming movies.
+- Select cinemas, showtimes, and seats.
+- Book tickets and make online payments.
+- Receive digital tickets with QR codes.
+- Manage bookings and personal profiles.
+
+**2. Admin Dashboard**
+- Manage movies, cinemas, and halls.
+- Create and schedule movie showtimes.
+- Configure seat layouts and ticket prices.
+- Manage customers, staff, and bookings.
+- Monitor payments, revenue, and reports.
+
+### User Roles
+
+| Role | Platform | Responsibilities |
+|---|---|---|
+| Customer | Mobile App | Browse movies, book tickets, make payments |
+| Cashier | Dashboard / Staff Mode | Sell walk-in tickets and manage counter sales |
+| Ticket Scanner | Mobile App / Dashboard | Scan and validate QR tickets |
+| Manager | Admin Dashboard | Manage cinema operations and view reports |
+| Super Admin | Admin Dashboard | Full system administration |
 
 ---
 
 ## 🧰 Tech Stack
 
-> These are recommended defaults. You can swap any piece.
+| Layer | Technology |
+|---|---|
+| Mobile Application | Kotlin |
+| Mobile UI | Jetpack Compose |
+| Admin Dashboard | React.js + Vite + TypeScript |
+| Styling | Tailwind CSS + shadcn/ui |
+| Backend | Node.js + Express.js + TypeScript |
+| Database | PostgreSQL |
+| Caching & Seat Locking | Redis |
+| Authentication | JWT |
+| Payment Gateway | Chapa |
+| Push Notifications | Firebase Cloud Messaging |
+| File Storage | Cloudinary / AWS S3 |
+| Email Service | Nodemailer |
+| Maps | Leaflet |
+| Hosting | Railway / Vercel |
 
-| Layer | Recommended | Alternatives |
-|-------|-------------|--------------|
-| Mobile App | **Kotlin** + Jetpack Compose (Android) | Kotlin Multiplatform (to add iOS later), XML Views |
-| Admin Dashboard | **React + Vite + TypeScript** + Tailwind + shadcn/ui | Next.js, Vue, Angular |
-| Backend API | **Node.js + Express (TypeScript)** | NestJS, Django REST, Laravel, Spring Boot |
-| Database | **PostgreSQL** | MySQL, MongoDB |
-| Cache / Seat Locks | **Redis** | In-DB lock with expiry |
-| Auth | **JWT** (access + refresh tokens) | Firebase Auth, Auth0 |
-| Payments | **Stripe** / local mobile-money gateway | PayPal, Flutterwave, Chapa, etc. |
-| Push Notifications | **Firebase Cloud Messaging (FCM)** | OneSignal |
-| File Storage | **Cloudinary** / AWS S3 (posters, banners) | Firebase Storage |
-| Email / SMS | **SendGrid** + Twilio / local SMS provider | Nodemailer |
-| Real-time | **Socket.IO / WebSockets** (live seat map) | Polling, Firebase Realtime DB |
-| Maps | Google Maps / Mapbox (cinema location) | OpenStreetMap |
-| Hosting | **Docker** + VPS / Render / Railway / AWS | Vercel (dashboard), Fly.io |
-| CI/CD | GitHub Actions | GitLab CI |
+### Mobile Application Libraries
 
-
-### Mobile App (Kotlin) — Recommended Libraries
-
-| Purpose | Library |
-|---------|---------|
+| Purpose | Technology |
+|---|---|
 | UI | Jetpack Compose + Material 3 |
-| Architecture | MVVM + Clean Architecture (ViewModel, StateFlow) |
+| Architecture | MVVM + Clean Architecture |
 | Dependency Injection | Hilt |
-| Networking | Retrofit + OkHttp + Kotlinx Serialization (or Moshi) |
-| Real-time seats | OkHttp WebSocket / Socket.IO client |
-| Local storage | Room (cache) + DataStore (tokens, settings) |
+| Networking | Retrofit + OkHttp |
+| Real-time Updates | WebSocket |
+| Local Database | Room |
+| Preferences | DataStore |
 | Navigation | Navigation Compose |
-| Images | Coil |
-| Trailer / video | Media3 ExoPlayer or YouTube Player library |
-| QR display | ZXing / `qrcode-kotlin` |
-| QR scanning (staff mode) | CameraX + ML Kit Barcode Scanning |
-| Push notifications | Firebase Cloud Messaging |
-| Payments | Stripe Android SDK / gateway SDK |
-| Maps | Google Maps Compose |
-| Background work | WorkManager (reminders, offline sync) |
-| Async | Kotlin Coroutines + Flow |
-| Min SDK | Android 7.0 (API 24)+ |
+| Image Loading | Coil |
+| Video Playback | Media3 ExoPlayer |
+| QR Generation | ZXing |
+| QR Scanning | CameraX + ML Kit |
+| Notifications | Firebase Cloud Messaging |
+| Background Tasks | WorkManager |
+| Asynchronous Operations | Kotlin Coroutines + Flow |
+| Minimum Android Version | Android 7.0 (API 24) |
 
 ---
 
 ## 🏗 System Architecture
 
+The system follows a centralized backend architecture where both the mobile application and admin dashboard communicate with a shared REST API.
+
+```text
+          CUSTOMER MOBILE APP
+               (Kotlin)
+                  |
+                  |
+             HTTPS / REST
+             WebSocket
+                  |
+                  |
+          +------------------+
+          |                  |
+          |   BACKEND API    |
+          |  Node + Express  |
+          |                  |
+          +------------------+
+             |      |      |
+             |      |      |
+       PostgreSQL  Redis  External
+          DB       Cache   Services
+                           |
+                    +------+------+
+                    |      |      |
+                  Chapa   FCM   Cloudinary
+                    |
+                    |
+             Payment Gateway
+
+
+          ADMIN DASHBOARD
+           (React + Vite)
+                  |
+                  |
+             HTTPS / REST
+                  |
+             BACKEND API
 ```
-┌──────────────────┐        ┌──────────────────────┐
-│   Mobile App     │        │   Admin Dashboard    │
-│   (Kotlin)       │        │   (React Web)        │
-└────────┬─────────┘        └──────────┬───────────┘
-         │  HTTPS / REST + WebSocket   │
-         └──────────────┬──────────────┘
-                        ▼
-              ┌───────────────────┐
-              │   Backend API     │
-              │ (Node/Express)    │
-              └───┬─────┬─────┬───┘
-                  │     │     │
-        ┌─────────▼┐ ┌──▼───┐ ┌▼────────────┐
-        │PostgreSQL│ │Redis │ │ 3rd-party   │
-        │ (data)   │ │(locks│ │ Payment,    │
-        │          │ │cache)│ │ FCM, S3,    │
-        └──────────┘ └──────┘ │ Email/SMS   │
-                              └─────────────┘
-```
+
+### Architecture Components
+
+- **Mobile Application:** Customer-facing Android application.
+- **Admin Dashboard:** Web-based cinema management interface.
+- **Backend API:** Handles authentication, business logic, booking operations, and integrations.
+- **PostgreSQL:** Stores application data and relationships.
+- **Redis:** Handles temporary seat reservations and caching.
+- **External Services:** Payment processing, notifications, and file storage.
 
 ---
 
-## 📱 Mobile App Features (Customer)
+## 📱 Mobile Application Features
 
 ### 1. Onboarding & Authentication
-- [ ] Splash screen + onboarding slides (first launch only)
-- [ ] Sign up with email / phone number + password
-- [ ] OTP verification (SMS or email)
-- [ ] Login, logout, "Remember me"
-- [ ] Social login (Google) — optional
-- [ ] Forgot / reset password
-- [ ] Guest browsing (login required only at checkout)
-- [ ] Biometric login (fingerprint / face unlock) — optional
+
+- [ ] Splash screen and onboarding slides.
+- [ ] User registration with email or phone number.
+- [ ] OTP verification.
+- [ ] Login and logout.
+- [ ] Google authentication (optional).
+- [ ] Forgot and reset password.
+- [ ] Guest movie browsing.
 
 ### 2. Home Screen
-- [ ] Featured banner carousel (promos, trailers)
-- [ ] Tabs: **Now Showing** / **Coming Soon**
-- [ ] Genre chips (Action, Comedy, Drama, Horror, Animation…)
-- [ ] Trending / Top rated sections
-- [ ] Pull-to-refresh, skeleton loaders
+
+- [ ] Featured movie banners.
+- [ ] Now Showing and Coming Soon sections.
+- [ ] Movie genres.
+- [ ] Trending and top-rated movies.
+- [ ] Pull-to-refresh.
+- [ ] Loading indicators.
 
 ### 3. Movie Search & Filters
-- [ ] Search by title, actor, director
-- [ ] Filter by genre, language, rating, format (2D / 3D / IMAX), date
-- [ ] Sort by popularity, release date, rating
-- [ ] Recent searches
+
+- [ ] Search by movie title, actor, or director.
+- [ ] Filter by genre, language, rating, and format.
+- [ ] Filter by date.
+- [ ] Sort by popularity, release date, and rating.
+- [ ] Recent searches.
 
 ### 4. Movie Details
-- [ ] Poster, title, synopsis, duration, release date
-- [ ] Genre, language, age rating (PG, 13+, 18+)
-- [ ] Cast & crew
-- [ ] Trailer player (YouTube / video URL)
-- [ ] User ratings & reviews
-- [ ] "Add to Watchlist" / favorite
-- [ ] Share movie
-- [ ] **Book Now** button
 
-### 5. Cinema, Date & Showtime Selection
-- [ ] Select city / cinema branch
-- [ ] Horizontal date picker (next 7–14 days)
-- [ ] Showtimes grouped by cinema and hall
-- [ ] Show format badge (2D/3D/IMAX/VIP) and language/subtitles
-- [ ] "Seats filling fast" indicator
+- [ ] Movie poster and banner.
+- [ ] Movie title and description.
+- [ ] Duration and release date.
+- [ ] Genre and language.
+- [ ] Cast and crew information.
+- [ ] Movie trailer.
+- [ ] User ratings and reviews.
+- [ ] Add to watchlist.
+- [ ] Share movie.
+- [ ] Book Now functionality.
 
-### 6. Seat Selection ⭐ (core feature)
-- [ ] Interactive seat map (rows A–Z, columns 1–N)
-- [ ] Seat states: **Available / Selected / Booked / Locked (held by others) / Disabled (accessible)**
-- [ ] Seat categories & prices (Standard, Premium, VIP, Couple seat)
-- [ ] Max seats per booking (e.g., 8)
-- [ ] Real-time seat updates (WebSocket)
-- [ ] Seat **hold timer** (e.g., 5–10 minutes countdown)
-- [ ] Running total price
+### 5. Cinema & Showtime Selection
 
-### 7. Food & Snacks (optional add-on)
-- [ ] Popcorn, drinks, combos menu with images
-- [ ] Add to cart with quantities
-- [ ] Pick up at counter with the same QR
+- [ ] Select city and cinema branch.
+- [ ] Select booking date.
+- [ ] View available showtimes.
+- [ ] Display cinema halls.
+- [ ] Display movie formats (2D, 3D, IMAX, VIP).
+- [ ] Show available languages and subtitles.
+- [ ] Display seat availability indicators.
+
+### 6. Seat Selection ⭐
+
+- [ ] Interactive cinema seat map.
+- [ ] Rows and columns seat arrangement.
+- [ ] Available, selected, booked, locked, and disabled seats.
+- [ ] Standard, Premium, VIP, and Couple seats.
+- [ ] Maximum seats per booking.
+- [ ] Real-time seat availability.
+- [ ] Temporary seat reservation timer.
+- [ ] Automatic total price calculation.
+
+### 7. Food & Snacks (Optional)
+
+- [ ] Browse food and drinks.
+- [ ] View product images and prices.
+- [ ] Add items to cart.
+- [ ] Select quantities.
+- [ ] Pick up orders at the cinema counter.
 
 ### 8. Checkout & Payment
-- [ ] Booking summary (movie, cinema, hall, time, seats, price breakdown)
-- [ ] Promo code / coupon / voucher input
-- [ ] Loyalty points redemption — optional
-- [ ] Payment methods: card, mobile money, wallet, pay at cinema (optional)
-- [ ] Taxes / service fee breakdown
-- [ ] Payment success & failure screens
-- [ ] Auto-release seats if payment fails or times out
 
-### 9. E-Ticket
-- [ ] Ticket with **QR code** + booking ID
-- [ ] Works **offline** once downloaded
-- [ ] Add to Google Wallet — optional
-- [ ] Share / download as PDF or image
-- [ ] Email + SMS confirmation
+- [ ] Booking summary.
+- [ ] Promo code and coupon support.
+- [ ] Payment method selection.
+- [ ] Mobile money and card payments.
+- [ ] Tax and service fee calculation.
+- [ ] Payment success and failure screens.
+- [ ] Automatic seat release after payment timeout.
+
+### 9. Electronic Ticket (E-Ticket)
+
+- [ ] Generate QR-code tickets.
+- [ ] Display booking ID.
+- [ ] Download tickets as PDF or image.
+- [ ] Offline ticket access.
+- [ ] Share tickets.
+- [ ] Email and SMS confirmation.
 
 ### 10. My Bookings
-- [ ] Upcoming and Past tabs
-- [ ] Ticket details view
-- [ ] Cancel booking (within cancellation policy) + refund status
-- [ ] Reschedule — optional
+
+- [ ] Upcoming bookings.
+- [ ] Past bookings.
+- [ ] View ticket details.
+- [ ] Cancel bookings according to policy.
+- [ ] View refund status.
+- [ ] Reschedule bookings (optional).
 
 ### 11. Profile & Settings
-- [ ] Edit profile (name, photo, phone, email)
-- [ ] Saved payment methods
-- [ ] Favorite cinemas, watchlist
-- [ ] Notification preferences
-- [ ] Language (e.g., English, Amharic, Arabic…) & dark mode
-- [ ] Help / FAQ / Contact support
-- [ ] Terms, Privacy Policy
-- [ ] Delete account
+
+- [ ] Edit personal information.
+- [ ] Update profile photo.
+- [ ] Manage favorite cinemas.
+- [ ] Manage watchlist.
+- [ ] Notification preferences.
+- [ ] Language settings.
+- [ ] Dark mode.
+- [ ] Help and support.
+- [ ] Terms and privacy policy.
+- [ ] Delete account.
 
 ### 12. Notifications
-- [ ] Booking confirmed
-- [ ] Reminder before the show (e.g., 2 hours)
-- [ ] New movie releases, promotions
-- [ ] Cancellation / refund updates
 
-### 13. Extra (nice-to-have)
-- [ ] Reviews & ratings after watching
-- [ ] Loyalty / rewards points
-- [ ] Gift cards
-- [ ] Group booking & invite friends
-- [ ] Nearby cinemas with map and directions
-- [ ] Offline-friendly caching of movie lists
+- [ ] Booking confirmation.
+- [ ] Upcoming movie reminders.
+- [ ] New movie releases.
+- [ ] Promotional notifications.
+- [ ] Cancellation and refund updates.
 
-### 14. Staff Mode (Ticket Scanner) — optional
-- [ ] Staff login
-- [ ] Camera QR scanner → validates ticket instantly
-- [ ] Shows "Valid / Already used / Wrong show / Invalid"
+### 13. Additional Features
+
+- [ ] Movie reviews and ratings.
+- [ ] Loyalty and reward points.
+- [ ] Gift cards.
+- [ ] Group booking.
+- [ ] Nearby cinema locations.
+- [ ] Offline movie information caching.
+
+### 14. Staff Mode (Optional)
+
+- [ ] Staff authentication.
+- [ ] QR-code ticket scanning.
+- [ ] Validate ticket status.
+- [ ] Detect already-used tickets.
+- [ ] Detect invalid tickets.
+- [ ] Verify correct movie and showtime.
 
 ---
 
 ## 🖥 Admin Dashboard Features
 
-### 1. Authentication & Roles
-- [ ] Secure login (email + password, optional 2FA)
-- [ ] Role-based access control (Super Admin, Manager, Cashier, Scanner)
-- [ ] Activity / audit logs (who changed what, when)
+### 1. Authentication & Role Management
+
+- [ ] Secure administrator login.
+- [ ] Role-based access control.
+- [ ] Super Admin, Manager, Cashier, and Scanner roles.
+- [ ] Activity and audit logs.
 
 ### 2. Dashboard Overview
-- [ ] KPI cards: today's revenue, tickets sold, active shows, occupancy %
-- [ ] Revenue chart (daily / weekly / monthly)
-- [ ] Top movies, busiest showtimes
-- [ ] Recent bookings list
-- [ ] Alerts (failed payments, low-occupancy shows)
+
+- [ ] Total revenue.
+- [ ] Tickets sold.
+- [ ] Active showtimes.
+- [ ] Cinema occupancy percentage.
+- [ ] Revenue charts.
+- [ ] Top-performing movies.
+- [ ] Recent bookings.
+- [ ] Payment alerts.
 
 ### 3. Movie Management
-- [ ] Add / edit / delete movies
-- [ ] Fields: title, synopsis, genre, language, duration, rating, release date, poster, banner, trailer URL, cast, crew
-- [ ] Status: Coming Soon / Now Showing / Archived
-- [ ] Bulk import (CSV) — optional
-- [ ] Import from TMDB API — optional
+
+- [ ] Add movies.
+- [ ] Edit movie information.
+- [ ] Delete movies.
+- [ ] Manage movie posters and banners.
+- [ ] Manage trailers.
+- [ ] Manage cast and crew.
+- [ ] Manage movie genres and languages.
+- [ ] Manage release dates.
+- [ ] Movie status management.
+- [ ] CSV import (optional).
+- [ ] TMDB integration (optional).
 
 ### 4. Cinema & Hall Management
-- [ ] Manage cinema branches (name, address, map location, contact, photos)
-- [ ] Manage halls/screens (name, capacity, format 2D/3D/IMAX)
-- [ ] **Visual seat-layout editor** (drag/click to design rows, aisles, VIP, couple seats, disabled seats)
-- [ ] Seat category pricing per hall
+
+- [ ] Add and manage cinema branches.
+- [ ] Manage cinema addresses and locations.
+- [ ] Add and manage halls.
+- [ ] Configure hall capacity.
+- [ ] Configure movie formats.
+- [ ] Visual seat-layout editor.
+- [ ] Drag-and-drop seat arrangement.
+- [ ] Manage seat categories.
+- [ ] Configure seat prices.
 
 ### 5. Showtime Scheduling
-- [ ] Create showtime: movie + hall + date + time + language + format
-- [ ] Prevent overlapping shows in the same hall (auto-validate with cleaning buffer)
-- [ ] Bulk / recurring schedule (e.g., repeat daily for 2 weeks)
-- [ ] Edit / cancel showtime (auto-notify and refund affected customers)
-- [ ] Calendar view
+
+- [ ] Create movie showtimes.
+- [ ] Assign movies to cinema halls.
+- [ ] Configure dates and times.
+- [ ] Prevent overlapping showtimes.
+- [ ] Configure cleaning buffers.
+- [ ] Create recurring schedules.
+- [ ] Edit and cancel showtimes.
+- [ ] Calendar-based scheduling.
 
 ### 6. Pricing & Promotions
-- [ ] Price by seat category, day of week, time (matinee/peak), format
-- [ ] Coupons / promo codes (percentage, fixed, usage limit, expiry)
-- [ ] Special offers (e.g., Tuesday discount, student discount)
-- [ ] Banner / promotion manager for the app home screen
+
+- [ ] Configure seat category prices.
+- [ ] Configure weekday and weekend pricing.
+- [ ] Configure peak-hour pricing.
+- [ ] Manage coupons and promo codes.
+- [ ] Configure discounts.
+- [ ] Manage promotional banners.
+- [ ] Student discount support.
 
 ### 7. Booking & Ticket Management
-- [ ] View, search, filter all bookings (by date, movie, status, user)
-- [ ] Booking details + payment info
-- [ ] Manual / walk-in booking (counter sales)
-- [ ] Cancel / refund booking
-- [ ] Resend ticket (email/SMS)
-- [ ] QR ticket validation page
-- [ ] Block / release specific seats manually
+
+- [ ] View all bookings.
+- [ ] Search and filter bookings.
+- [ ] View booking details.
+- [ ] Manage walk-in bookings.
+- [ ] Cancel bookings.
+- [ ] Process refunds.
+- [ ] Resend tickets.
+- [ ] Validate QR tickets.
+- [ ] Block and release seats.
 
 ### 8. Customer Management
-- [ ] Customer list with search
-- [ ] Customer profile + booking history
-- [ ] Block / unblock users
-- [ ] Reviews moderation (approve / delete)
 
-### 9. Food & Snacks Management (if enabled)
-- [ ] Categories, items, prices, images, availability
-- [ ] Food orders list and status (Pending → Ready → Delivered)
+- [ ] View customer lists.
+- [ ] Search customers.
+- [ ] View customer profiles.
+- [ ] View booking history.
+- [ ] Block and unblock customers.
+- [ ] Moderate movie reviews.
+
+### 9. Food & Snacks Management (Optional)
+
+- [ ] Manage food categories.
+- [ ] Add and edit food items.
+- [ ] Manage prices and images.
+- [ ] Manage product availability.
+- [ ] Track food orders.
+- [ ] Update order statuses.
 
 ### 10. Payments & Finance
-- [ ] Transaction list with statuses (Paid / Pending / Failed / Refunded)
-- [ ] Refund management
-- [ ] Revenue by movie, cinema, payment method
-- [ ] Export to CSV / Excel / PDF
+
+- [ ] View all transactions.
+- [ ] Track payment statuses.
+- [ ] Manage refunds.
+- [ ] Calculate cinema revenue.
+- [ ] Revenue by movie.
+- [ ] Revenue by cinema.
+- [ ] Revenue by payment method.
+- [ ] Export financial reports.
 
 ### 11. Reports & Analytics
-- [ ] Sales report (daily, weekly, monthly, custom range)
-- [ ] Occupancy report per show/hall
-- [ ] Movie performance report
-- [ ] Customer growth & retention
-- [ ] Promo code usage report
+
+- [ ] Daily sales reports.
+- [ ] Weekly sales reports.
+- [ ] Monthly sales reports.
+- [ ] Custom date-range reports.
+- [ ] Cinema occupancy reports.
+- [ ] Movie performance reports.
+- [ ] Customer growth reports.
+- [ ] Coupon usage reports.
 
 ### 12. Notifications & Communication
-- [ ] Send push notifications (all users / segment)
-- [ ] Email campaigns — optional
-- [ ] In-app announcements
+
+- [ ] Send push notifications.
+- [ ] Send notifications to all customers.
+- [ ] Send targeted notifications.
+- [ ] Manage in-app announcements.
+- [ ] Email campaigns (optional).
 
 ### 13. Staff Management
-- [ ] Add / edit / deactivate staff accounts
-- [ ] Assign roles & cinema branches
-- [ ] Shift / activity logs
+
+- [ ] Add staff accounts.
+- [ ] Edit staff accounts.
+- [ ] Deactivate staff accounts.
+- [ ] Assign staff roles.
+- [ ] Assign cinema branches.
+- [ ] Track staff activity.
 
 ### 14. System Settings
-- [ ] General: app name, logo, currency, timezone, tax %, service fee
-- [ ] Booking rules: seat hold time, max seats per booking, cancellation window
-- [ ] Payment gateway keys
-- [ ] Email / SMS templates
-- [ ] Terms & Privacy Policy editor
-- [ ] Multi-language content management
+
+- [ ] Configure application name and logo.
+- [ ] Configure currency and timezone.
+- [ ] Configure tax and service fees.
+- [ ] Configure seat reservation duration.
+- [ ] Configure maximum seats per booking.
+- [ ] Configure cancellation policies.
+- [ ] Configure payment gateway.
+- [ ] Manage email and SMS templates.
+- [ ] Manage terms and privacy policies.
+- [ ] Manage multilingual content.
 
 ---
 
 ## ⚙️ Backend API Features
 
-- [ ] RESTful API with versioning (`/api/v1`)
-- [ ] JWT authentication + refresh tokens
-- [ ] Role-based authorization middleware
-- [ ] Input validation (Zod / Joi)
-- [ ] **Seat locking with TTL** (Redis) to prevent double booking
-- [ ] **Database transactions** when confirming bookings
-- [ ] Payment webhooks (verify signature, idempotent handling)
-- [ ] Background jobs (BullMQ): release expired holds, send reminders, send emails
-- [ ] WebSocket gateway for live seat updates
-- [ ] QR code generation (signed token, not guessable)
-- [ ] Rate limiting, CORS, Helmet, request logging
-- [ ] Pagination, sorting, filtering on all list endpoints
-- [ ] Centralized error handling + consistent response format
-- [ ] Swagger / OpenAPI docs at `/api/docs`
-- [ ] Database migrations + seed scripts
+- [ ] RESTful API architecture.
+- [ ] API versioning (`/api/v1`).
+- [ ] JWT authentication.
+- [ ] Access and refresh tokens.
+- [ ] Role-based authorization.
+- [ ] Input validation using Zod or Joi.
+- [ ] Redis-based temporary seat locking.
+- [ ] Database transactions for bookings.
+- [ ] Payment gateway integration.
+- [ ] Payment webhook verification.
+- [ ] Idempotent payment processing.
+- [ ] Background jobs using BullMQ.
+- [ ] Automatic expired seat release.
+- [ ] WebSocket real-time seat updates.
+- [ ] Secure QR-code generation.
+- [ ] API rate limiting.
+- [ ] CORS configuration.
+- [ ] Helmet security middleware.
+- [ ] Request logging.
+- [ ] Pagination, filtering, and sorting.
+- [ ] Centralized error handling.
+- [ ] Swagger / OpenAPI documentation.
+- [ ] Database migrations and seed scripts.
 
 ---
 
 ## 🗄 Database Design
 
-### Main Tables
+### Main Database Tables
 
-| Table | Key Fields |
-|-------|-----------|
-| `users` | id, name, email, phone, password_hash, role, avatar, is_verified, is_blocked, created_at |
-| `cinemas` | id, name, address, city, latitude, longitude, phone, image |
-| `halls` | id, cinema_id, name, format, total_seats, layout_json |
-| `seats` | id, hall_id, row_label, seat_number, category (standard/premium/vip/couple), is_active |
-| `movies` | id, title, synopsis, duration_min, genre, language, age_rating, release_date, poster_url, banner_url, trailer_url, status |
-| `movie_cast` | id, movie_id, name, role, photo |
-| `showtimes` | id, movie_id, hall_id, start_time, end_time, language, format, base_price, status |
-| `showtime_prices` | id, showtime_id, seat_category, price |
-| `bookings` | id, booking_code, user_id, showtime_id, total_amount, discount, status (pending/confirmed/cancelled/refunded/used), qr_token, created_at |
-| `booking_seats` | id, booking_id, seat_id, showtime_id, price — **UNIQUE(showtime_id, seat_id)** |
-| `payments` | id, booking_id, provider, transaction_ref, amount, currency, status, paid_at |
-| `refunds` | id, payment_id, amount, reason, status |
-| `coupons` | id, code, type, value, min_amount, usage_limit, used_count, valid_from, valid_to, is_active |
-| `reviews` | id, user_id, movie_id, rating, comment, is_approved |
-| `watchlist` | id, user_id, movie_id |
-| `food_items` | id, name, category, price, image, is_available |
-| `booking_food` | id, booking_id, food_item_id, quantity, price |
-| `notifications` | id, user_id, title, body, type, is_read, created_at |
-| `device_tokens` | id, user_id, fcm_token, platform |
-| `promotions` | id, title, image, link, start_date, end_date, is_active |
-| `audit_logs` | id, admin_id, action, entity, entity_id, meta_json, created_at |
-| `settings` | key, value |
+| Table | Description |
+|---|---|
+| `users` | Customer and staff accounts |
+| `cinemas` | Cinema branches and locations |
+| `halls` | Cinema halls and screen information |
+| `seats` | Hall seat configurations |
+| `movies` | Movie information |
+| `movie_cast` | Movie cast and crew |
+| `showtimes` | Scheduled movie screenings |
+| `showtime_prices` | Showtime seat pricing |
+| `bookings` | Customer booking records |
+| `booking_seats` | Seats associated with bookings |
+| `payments` | Payment transactions |
+| `refunds` | Refund records |
+| `coupons` | Promotional codes and discounts |
+| `reviews` | Customer movie reviews |
+| `watchlist` | Customer favorite movies |
+| `food_items` | Food and beverage products |
+| `booking_food` | Food items associated with bookings |
+| `notifications` | Customer notifications |
+| `device_tokens` | Firebase device tokens |
+| `promotions` | Promotional banners |
+| `audit_logs` | Administrative activity records |
+| `settings` | Application configuration |
 
-> ⚠️ The `UNIQUE(showtime_id, seat_id)` constraint is your last line of defense against double booking, so keep it even if you use Redis locks.
+### Database Relationships
 
-### Relationships (summary)
+```text
+Cinema
+  |
+  | 1-to-Many
+  |
+  v
+Halls
+  |
+  | 1-to-Many
+  |
+  v
+Seats
+
+
+Movie
+  |
+  | 1-to-Many
+  |
+  v
+Showtimes
+  |
+  | Many-to-1
+  |
+  v
+Halls
+
+
+User
+  |
+  | 1-to-Many
+  |
+  v
+Bookings
+  |
+  | 1-to-Many
+  |
+  v
+Booking Seats
+  |
+  | Many-to-1
+  |
+  v
+Seats
+
+
+Booking
+  |
+  | 1-to-1
+  |
+  v
+Payment
+  |
+  | 1-to-Many
+  |
+  v
+Refunds
 ```
-Cinema 1─* Hall 1─* Seat
-Movie  1─* Showtime *─1 Hall
-User   1─* Booking *─1 Showtime
-Booking 1─* BookingSeat *─1 Seat
-Booking 1─1 Payment 1─* Refund
+
+### Important Database Constraint
+
+To prevent double booking, the `booking_seats` table must enforce:
+
+```sql
+UNIQUE (showtime_id, seat_id)
 ```
+
+This database constraint provides an important final protection against duplicate seat reservations, even when Redis is used for temporary seat locking.
 
 ---
 
 ## 🔌 API Endpoints
 
-Base URL: `/api/v1`
+**Base URL:** `/api/v1`
 
-### Auth
+### Authentication
+
 | Method | Endpoint | Description |
-|--------|----------|-------------|
+|---|---|---|
 | POST | `/auth/register` | Register user |
-| POST | `/auth/verify-otp` | Verify phone/email OTP |
+| POST | `/auth/verify-otp` | Verify OTP |
 | POST | `/auth/login` | Login |
 | POST | `/auth/refresh` | Refresh access token |
-| POST | `/auth/forgot-password` | Send reset link/OTP |
+| POST | `/auth/forgot-password` | Request password reset |
 | POST | `/auth/reset-password` | Reset password |
 | POST | `/auth/logout` | Logout |
 
 ### Movies
+
 | Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/movies?status=now_showing&genre=&q=` | List/search movies |
-| GET | `/movies/:id` | Movie details |
-| GET | `/movies/:id/showtimes?date=&cinemaId=` | Showtimes for a movie |
-| POST | `/movies/:id/reviews` | Add review |
-| POST/DELETE | `/movies/:id/watchlist` | Add/remove watchlist |
+|---|---|---|
+| GET | `/movies` | List and search movies |
+| GET | `/movies/:id` | Get movie details |
+| GET | `/movies/:id/showtimes` | Get movie showtimes |
+| POST | `/movies/:id/reviews` | Add movie review |
+| POST | `/movies/:id/watchlist` | Add to watchlist |
+| DELETE | `/movies/:id/watchlist` | Remove from watchlist |
 
 ### Cinemas
+
 | Method | Endpoint | Description |
-|--------|----------|-------------|
+|---|---|---|
 | GET | `/cinemas` | List cinemas |
-| GET | `/cinemas/:id` | Cinema details |
+| GET | `/cinemas/:id` | Get cinema details |
 
 ### Showtimes & Seats
+
 | Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/showtimes/:id` | Showtime details |
-| GET | `/showtimes/:id/seats` | Seat map with live status |
-| POST | `/showtimes/:id/hold` | Hold selected seats (starts timer) |
+|---|---|---|
+| GET | `/showtimes/:id` | Get showtime details |
+| GET | `/showtimes/:id/seats` | Get seat map |
+| POST | `/showtimes/:id/hold` | Temporarily hold seats |
 | POST | `/showtimes/:id/release` | Release held seats |
 
 ### Bookings & Payments
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/bookings` | Create booking from held seats |
-| POST | `/bookings/:id/pay` | Start payment (returns payment intent/URL) |
-| POST | `/payments/webhook` | Payment provider webhook |
-| GET | `/bookings/me` | My bookings |
-| GET | `/bookings/:id` | Booking + ticket details |
-| POST | `/bookings/:id/cancel` | Cancel booking |
-| POST | `/coupons/validate` | Validate promo code |
 
-### Ticket Validation (staff)
 | Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/tickets/validate` | Scan QR → mark as used |
+|---|---|---|
+| POST | `/bookings` | Create booking |
+| POST | `/bookings/:id/pay` | Initiate payment |
+| POST | `/payments/webhook` | Handle payment webhook |
+| GET | `/bookings/me` | Get customer bookings |
+| GET | `/bookings/:id` | Get booking details |
+| POST | `/bookings/:id/cancel` | Cancel booking |
+| POST | `/coupons/validate` | Validate coupon |
+
+### Ticket Validation
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/tickets/validate` | Validate QR ticket |
 
 ### Profile & Notifications
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET/PUT | `/users/me` | View/update profile |
-| POST | `/users/me/device-token` | Register FCM token |
-| GET | `/notifications` | List notifications |
 
-### Admin (all require admin role)
 | Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/admin/dashboard/stats` | KPI data |
+|---|---|---|
+| GET | `/users/me` | Get profile |
+| PUT | `/users/me` | Update profile |
+| POST | `/users/me/device-token` | Register FCM token |
+| GET | `/notifications` | Get notifications |
+
+### Admin Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/admin/dashboard/stats` | Dashboard statistics |
 | CRUD | `/admin/movies` | Manage movies |
 | CRUD | `/admin/cinemas` | Manage cinemas |
-| CRUD | `/admin/halls` | Manage halls + seat layout |
+| CRUD | `/admin/halls` | Manage halls |
 | CRUD | `/admin/showtimes` | Manage showtimes |
 | CRUD | `/admin/coupons` | Manage coupons |
-| CRUD | `/admin/promotions` | Manage banners |
-| GET | `/admin/bookings` | All bookings |
-| POST | `/admin/bookings/walk-in` | Counter sale |
-| POST | `/admin/bookings/:id/refund` | Refund |
-| GET | `/admin/users` | Customers |
-| PATCH | `/admin/users/:id/block` | Block/unblock |
-| CRUD | `/admin/staff` | Staff accounts |
-| GET | `/admin/reports/sales` | Sales report |
-| GET | `/admin/reports/occupancy` | Occupancy report |
-| POST | `/admin/notifications/broadcast` | Send push |
-| GET/PUT | `/admin/settings` | System settings |
+| CRUD | `/admin/promotions` | Manage promotions |
+| GET | `/admin/bookings` | View all bookings |
+| POST | `/admin/bookings/walk-in` | Create walk-in booking |
+| POST | `/admin/bookings/:id/refund` | Process refund |
+| GET | `/admin/users` | Manage customers |
+| PATCH | `/admin/users/:id/block` | Block or unblock user |
+| CRUD | `/admin/staff` | Manage staff |
+| GET | `/admin/reports/sales` | Sales reports |
+| GET | `/admin/reports/occupancy` | Occupancy reports |
+| POST | `/admin/notifications/broadcast` | Send notifications |
+| GET / PUT | `/admin/settings` | Manage system settings |
 
 ---
 
-## 🔄 Booking & Payment Flow
+## 🔄 Booking and Payment Flow
 
-```
-1. User selects showtime → opens seat map (GET /showtimes/:id/seats)
-2. User taps seats → POST /showtimes/:id/hold
-      └─ Backend locks seats in Redis (TTL = 5–10 min) and broadcasts via WebSocket
-3. User reviews summary, applies coupon → POST /bookings (status = pending)
-4. User pays → POST /bookings/:id/pay → payment provider
-5. Provider calls POST /payments/webhook
-      ├─ Success → DB transaction: confirm booking, insert booking_seats,
-      │            generate QR token, send push + email/SMS
-      └─ Failure/Timeout → release seats, mark booking cancelled
-6. User sees E-Ticket with QR
-7. At the cinema → staff scans QR → POST /tickets/validate → status = used
-```
+The booking process uses temporary seat locking to prevent multiple customers from booking the same seats.
 
-**Rules to remember**
-- Never trust the client for prices. Always recompute on the server.
-- Webhooks must be **idempotent** (same event twice must not create two bookings).
-- A background job releases expired holds and unpaid bookings every minute.
-
----
-
-## 📁 Folder Structure
-
-```
-cinetix/
-├── README.md
-├── docker-compose.yml
-├── .github/workflows/          # CI/CD
-│
-├── backend/
-│   ├── src/
-│   │   ├── config/             # env, db, redis, payment, fcm
-│   │   ├── modules/
-│   │   │   ├── auth/
-│   │   │   ├── users/
-│   │   │   ├── movies/
-│   │   │   ├── cinemas/
-│   │   │   ├── halls/
-│   │   │   ├── showtimes/
-│   │   │   ├── seats/
-│   │   │   ├── bookings/
-│   │   │   ├── payments/
-│   │   │   ├── coupons/
-│   │   │   ├── notifications/
-│   │   │   ├── reports/
-│   │   │   └── admin/
-│   │   ├── middleware/         # auth, roles, validate, errorHandler, rateLimit
-│   │   ├── jobs/               # releaseExpiredHolds, sendReminders
-│   │   ├── sockets/            # live seat updates
-│   │   ├── utils/
-│   │   └── app.ts / server.ts
-│   ├── prisma/ (or migrations/)
-│   ├── tests/
-│   ├── .env.example
-│   └── package.json
-│
-├── mobile/                     # Kotlin (Android) — Jetpack Compose
-│   ├── app/
-│   │   ├── src/main/
-│   │   │   ├── java/com/cinetix/app/
-│   │   │   │   ├── core/           # theme, constants, utils, extensions
-│   │   │   │   ├── data/
-│   │   │   │   │   ├── remote/     # Retrofit services, DTOs, WebSocket client
-│   │   │   │   │   ├── local/      # Room database, DataStore (tokens, settings)
-│   │   │   │   │   └── repository/ # repository implementations
-│   │   │   │   ├── domain/         # models, repository interfaces, use cases
-│   │   │   │   ├── di/             # Hilt modules
-│   │   │   │   ├── ui/
-│   │   │   │   │   ├── navigation/
-│   │   │   │   │   ├── components/ # reusable composables
-│   │   │   │   │   ├── auth/
-│   │   │   │   │   ├── home/
-│   │   │   │   │   ├── moviedetails/
-│   │   │   │   │   ├── showtimes/
-│   │   │   │   │   ├── seatselection/
-│   │   │   │   │   ├── checkout/
-│   │   │   │   │   ├── tickets/
-│   │   │   │   │   ├── profile/
-│   │   │   │   │   └── notifications/
-│   │   │   │   ├── service/        # FCM messaging service
-│   │   │   │   └── MainActivity.kt
-│   │   │   └── res/                # icons, strings, themes
-│   │   ├── google-services.json
-│   │   └── build.gradle.kts
-│   ├── gradle/libs.versions.toml
-│   └── build.gradle.kts
-│
-└── admin-dashboard/            # React + Vite
-    ├── src/
-    │   ├── api/
-    │   ├── components/
-    │   ├── features/
-    │   │   ├── dashboard/
-    │   │   ├── movies/
-    │   │   ├── cinemas-halls/
-    │   │   ├── showtimes/
-    │   │   ├── bookings/
-    │   │   ├── customers/
-    │   │   ├── coupons/
-    │   │   ├── reports/
-    │   │   ├── staff/
-    │   │   └── settings/
-    │   ├── hooks/
-    │   ├── routes/
-    │   ├── store/
-    │   └── main.tsx
-    ├── .env.example
-    └── package.json
+```text
+1. Customer selects a movie and showtime.
+                  |
+                  v
+2. Customer views available seats.
+                  |
+                  v
+3. Customer selects seats.
+                  |
+                  v
+4. Backend temporarily locks seats
+   using Redis (5–10 minutes).
+                  |
+                  v
+5. Customer reviews booking details.
+                  |
+                  v
+6. Customer proceeds to payment.
+                  |
+                  v
+7. Payment gateway processes transaction.
+                  |
+          +-------+-------+
+          |               |
+       SUCCESS           FAILURE
+          |               |
+          v               v
+   Confirm Booking    Release Seats
+          |               |
+          v               v
+   Generate QR Code  Cancel Booking
+          |
+          v
+   Send Confirmation
+          |
+          v
+   Customer Receives E-Ticket
+          |
+          v
+   Cinema Staff Scans QR Code
+          |
+          v
+   Validate Ticket and Mark as Used
 ```
 
 ---
 
-## 🚀 Getting Started
+## 🛣️ Development Roadmap
 
-### Prerequisites
-- Node.js 20+
-- PostgreSQL 15+ and Redis 7+ (or Docker)
-- Android Studio (latest stable) with JDK 17 and Android SDK 34+
-- A Firebase project (for push notifications)
-- A payment gateway sandbox account
-
-### 1. Clone
-```bash
-git clone https://github.com/<your-username>/cinetix.git
-cd cinetix
-```
-
-### 2. Start database & Redis (Docker)
-```bash
-docker compose up -d postgres redis
-```
-
-### 3. Backend
-```bash
-cd backend
-cp .env.example .env        # fill in values
-npm install
-npm run migrate             # create tables
-npm run seed                # sample movies, cinemas, admin user
-npm run dev                 # http://localhost:5000
-```
-API docs: `http://localhost:5000/api/docs`
-
-### 4. Admin Dashboard
-```bash
-cd admin-dashboard
-cp .env.example .env
-npm install
-npm run dev                 # http://localhost:5173
-```
-Default seeded admin (change immediately!):
-```
-email: admin@cinetix.com
-password: Admin@12345
-```
-
-### 5. Mobile App (Kotlin)
-1. Open the `mobile/` folder in **Android Studio** and let Gradle sync.
-2. Put your Firebase `google-services.json` inside `mobile/app/`.
-3. Add your keys to `mobile/local.properties` (see below).
-4. Run on an emulator or a physical device, or from the terminal:
-```bash
-cd mobile
-./gradlew installDebug
-```
-> For the Android emulator, use `http://10.0.2.2:5000` as the API base URL instead of `localhost`.
-> For a physical phone, use your computer's local IP (e.g. `http://192.168.1.10:5000`) on the same Wi-Fi.
+- [ ] Phase 1 — Project initialization and architecture.
+- [ ] Phase 2 — Database design and backend configuration.
+- [ ] Phase 3 — Authentication and authorization.
+- [ ] Phase 4 — Movie and cinema management.
+- [ ] Phase 5 — Showtime and seat management.
+- [ ] Phase 6 — Customer mobile application.
+- [ ] Phase 7 — Admin dashboard.
+- [ ] Phase 8 — Booking and payment integration.
+- [ ] Phase 9 — QR ticket generation and validation.
+- [ ] Phase 10 — Notifications and reporting.
+- [ ] Phase 11 — Testing and security improvements.
+- [ ] Phase 12 — Deployment.
 
 ---
-
-## 🔐 Environment Variables
-
-### `backend/.env`
-```env
-NODE_ENV=development
-PORT=5000
-
-DATABASE_URL=postgresql://user:password@localhost:5432/cinetix
-REDIS_URL=redis://localhost:6379
-
-JWT_ACCESS_SECRET=change_me
-JWT_REFRESH_SECRET=change_me_too
-JWT_ACCESS_EXPIRES=15m
-JWT_REFRESH_EXPIRES=7d
-
-SEAT_HOLD_MINUTES=7
-MAX_SEATS_PER_BOOKING=8
-
-PAYMENT_PROVIDER=stripe
-STRIPE_SECRET_KEY=sk_test_xxx
-STRIPE_WEBHOOK_SECRET=whsec_xxx
-
-FCM_PROJECT_ID=xxx
-FCM_CLIENT_EMAIL=xxx
-FCM_PRIVATE_KEY="xxx"
-
-CLOUDINARY_URL=cloudinary://key:secret@cloud
-
-SMTP_HOST=smtp.sendgrid.net
-SMTP_USER=apikey
-SMTP_PASS=xxx
-SMS_API_KEY=xxx
-
-QR_SIGNING_SECRET=long_random_string
-CORS_ORIGINS=http://localhost:5173
-```
-
-### `admin-dashboard/.env`
-```env
-VITE_API_URL=http://localhost:5000/api/v1
-```
-
-### `mobile/local.properties` (read through `BuildConfig`)
-```properties
-API_BASE_URL=http://10.0.2.2:5000/api/v1/
-WS_URL=ws://10.0.2.2:5000
-STRIPE_PUBLISHABLE_KEY=pk_test_xxx
-MAPS_API_KEY=xxx
-```
-
-> Never commit real `.env` files. Commit only `.env.example`.
-
----
-
-## 👤 Author
-
-**Your Name** — [GitHub](https://github.com/<your-username>) · [LinkedIn](https://linkedin.com/in/<your-profile>) · your@email.com
-
-⭐ If this project helps you, give it a star!
