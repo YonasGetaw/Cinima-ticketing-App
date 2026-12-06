@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -100,7 +101,9 @@ fun CineTixNavGraph(
             LoginScreen(
                 onLoginSuccess = {
                     navController.navigate(NavRoutes.HOME) {
-                        popUpTo(0) { inclusive = true }
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            inclusive = true
+                        }
                     }
                 },
                 onNavigateSignUp = { navController.navigate(NavRoutes.SIGN_UP) },
@@ -119,7 +122,9 @@ fun CineTixNavGraph(
             SignUpScreen(
                 onSignUpSuccess = {
                     navController.navigate(NavRoutes.HOME) {
-                        popUpTo(0) { inclusive = true }
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            inclusive = true
+                        }
                     }
                 },
                 onNavigateLogin = { navController.navigate(NavRoutes.LOGIN) },
@@ -166,7 +171,9 @@ fun CineTixNavGraph(
                 onNavigateSettings = { navController.navigate(NavRoutes.SETTINGS) },
                 onLogout = {
                     navController.navigate(NavRoutes.LOGIN) {
-                        popUpTo(0) { inclusive = true }
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            inclusive = true
+                        }
                     }
                 }
             )
