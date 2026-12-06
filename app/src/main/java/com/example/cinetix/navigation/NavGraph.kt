@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -60,6 +59,9 @@ object NavRoutes {
 @Composable
 fun CineTixNavGraph(
     navController: NavHostController,
+    isLoggedIn: Boolean,
+    onLoginSuccess: () -> Unit,
+    onLogout: () -> Unit,
     currentTheme: AppThemeMode,
     currentLanguage: AppLanguage,
     onThemeChange: (AppThemeMode) -> Unit,
@@ -73,10 +75,11 @@ fun CineTixNavGraph(
     var bookingSubtotalEtb by remember { mutableStateOf(0.0) }
 
     val userTickets = remember { mutableStateOf(MockDataRepository.sampleTickets.toMutableList()) }
+    val startDestination = if (isLoggedIn) NavRoutes.HOME else NavRoutes.SPLASH
 
     NavHost(
         navController = navController,
-        startDestination = NavRoutes.SPLASH,
+        startDestination = startDestination,
         modifier = modifier
     ) {
         // Auth Routes
@@ -99,13 +102,7 @@ fun CineTixNavGraph(
 
         composable(NavRoutes.LOGIN) {
             LoginScreen(
-                onLoginSuccess = {
-                    navController.navigate(NavRoutes.HOME) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            inclusive = true
-                        }
-                    }
-                },
+                onLoginSuccess = onLoginSuccess,
                 onNavigateSignUp = { navController.navigate(NavRoutes.SIGN_UP) },
                 onNavigateForgotPassword = { navController.navigate(NavRoutes.FORGOT_PASSWORD) },
                 onBackClick = {
@@ -120,13 +117,7 @@ fun CineTixNavGraph(
 
         composable(NavRoutes.SIGN_UP) {
             SignUpScreen(
-                onSignUpSuccess = {
-                    navController.navigate(NavRoutes.HOME) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            inclusive = true
-                        }
-                    }
-                },
+                onSignUpSuccess = onLoginSuccess,
                 onNavigateLogin = { navController.navigate(NavRoutes.LOGIN) },
                 onBackClick = { navController.popBackStack() }
             )
@@ -169,13 +160,7 @@ fun CineTixNavGraph(
             ProfileScreen(
                 onNavigateBookings = { navController.navigate(NavRoutes.BOOKINGS) },
                 onNavigateSettings = { navController.navigate(NavRoutes.SETTINGS) },
-                onLogout = {
-                    navController.navigate(NavRoutes.LOGIN) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            inclusive = true
-                        }
-                    }
-                }
+                onLogout = onLogout
             )
         }
 
