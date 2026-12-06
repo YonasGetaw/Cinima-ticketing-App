@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 fun CineTixMainApp() {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val themePreferences = remember { ThemePreferences(context) }
+    val themePreferences = remember { ThemePreferences(context.applicationContext) }
 
     val currentTheme by themePreferences.themeMode.collectAsState(initial = AppThemeMode.DARK)
     val currentLanguage by themePreferences.language.collectAsState(initial = AppLanguage.ENGLISH)

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.example.cinetix.core.theme.extendedColors
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import java.util.Locale
 
 @Composable
 fun TicketCard(
@@ -179,7 +180,7 @@ fun TicketCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Total: ${String.format("%.2f", totalPriceEtb)} ETB",
+                    text = "Total: ${String.format(Locale.US, "%.2f", totalPriceEtb)} ETB",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = extendedColors.goldPrimary
                 )

@@ -21,6 +21,23 @@ data class Movie(
     val isFavorite: Boolean = false
 )
 
+data class ComingSoonMovie(
+    val id: String,
+    val title: String,
+    val titleAmharic: String? = null,
+    val openingDate: String,
+    val posterUrl: String
+)
+
+data class PopularCinema(
+    val id: String,
+    val name: String,
+    val location: String,
+    val startingPriceEtb: Double,
+    val imageUrl: String,
+    val showtimes: List<String>
+)
+
 data class Cinema(
     val id: String,
     val name: String,

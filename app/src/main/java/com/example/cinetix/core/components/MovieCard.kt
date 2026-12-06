@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.cinetix.core.theme.extendedColors
+import java.util.Locale
 
 @Composable
 fun MovieCard(
@@ -83,7 +84,7 @@ fun MovieCard(
                     modifier = Modifier.size(12.dp)
                 )
                 Text(
-                    text = String.format("%.1f", rating),
+                    text = String.format(Locale.US, "%.1f", rating),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground
                 )
