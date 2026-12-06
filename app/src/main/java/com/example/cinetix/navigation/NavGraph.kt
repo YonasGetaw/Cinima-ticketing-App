@@ -75,18 +75,17 @@ fun CineTixNavGraph(
     var bookingSubtotalEtb by remember { mutableStateOf(0.0) }
 
     val userTickets = remember { mutableStateOf(MockDataRepository.sampleTickets.toMutableList()) }
-    val startDestination = if (isLoggedIn) NavRoutes.HOME else NavRoutes.SPLASH
 
     NavHost(
         navController = navController,
-        startDestination = startDestination,
+        startDestination = if (isLoggedIn) NavRoutes.HOME else NavRoutes.SPLASH,
         modifier = modifier
     ) {
         // Auth Routes
         composable(NavRoutes.SPLASH) {
             SplashScreen(
                 onNavigateNext = {
-                    navController.navigate(NavRoutes.WELCOME) {
+                    navController.navigate(if (isLoggedIn) NavRoutes.HOME else NavRoutes.WELCOME) {
                         popUpTo(NavRoutes.SPLASH) { inclusive = true }
                     }
                 }
@@ -102,7 +101,12 @@ fun CineTixNavGraph(
 
         composable(NavRoutes.LOGIN) {
             LoginScreen(
-                onLoginSuccess = onLoginSuccess,
+                onLoginSuccess = {
+                    onLoginSuccess()
+                    navController.navigate(NavRoutes.HOME) {
+                        popUpTo(NavRoutes.LOGIN) { inclusive = true }
+                    }
+                },
                 onNavigateSignUp = { navController.navigate(NavRoutes.SIGN_UP) },
                 onNavigateForgotPassword = { navController.navigate(NavRoutes.FORGOT_PASSWORD) },
                 onBackClick = {
@@ -117,7 +121,12 @@ fun CineTixNavGraph(
 
         composable(NavRoutes.SIGN_UP) {
             SignUpScreen(
-                onSignUpSuccess = onLoginSuccess,
+                onSignUpSuccess = {
+                    onLoginSuccess()
+                    navController.navigate(NavRoutes.HOME) {
+                        popUpTo(NavRoutes.SIGN_UP) { inclusive = true }
+                    }
+                },
                 onNavigateLogin = { navController.navigate(NavRoutes.LOGIN) },
                 onBackClick = { navController.popBackStack() }
             )
@@ -160,7 +169,12 @@ fun CineTixNavGraph(
             ProfileScreen(
                 onNavigateBookings = { navController.navigate(NavRoutes.BOOKINGS) },
                 onNavigateSettings = { navController.navigate(NavRoutes.SETTINGS) },
-                onLogout = onLogout
+                onLogout = {
+                    onLogout()
+                    navController.navigate(NavRoutes.LOGIN) {
+                        popUpTo(NavRoutes.HOME) { inclusive = true }
+                    }
+                }
             )
         }
 
