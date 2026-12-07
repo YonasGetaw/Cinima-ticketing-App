@@ -33,31 +33,46 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
 import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.components.CineTixLogo
 import com.example.cinetix.core.components.CineTixTextField
 import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.theme.extendedColors
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 fun SignUpScreen(
+    onSignUpClick: (fullName: String, phoneNumber: String, password: String) -> Unit,
+    uiState: AuthUiState,
     onSignUpSuccess: () -> Unit,
     onNavigateLogin: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
-    val coroutineScope = rememberCoroutineScope()
 
     var fullName by remember { mutableStateOf("") }
     var phoneNumber by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var acceptTerms by remember { mutableStateOf(true) }
-    var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val isLoading = uiState is AuthUiState.Loading
+
+    LaunchedEffect(uiState) {
+        when (uiState) {
+            is AuthUiState.Success -> {
+                delay(300)
+                onSignUpSuccess()
+            }
+            is AuthUiState.Error -> {
+                errorMessage = uiState.message
+            }
+            else -> {}
+        }
+    }
 
     fun validateAndRegister() {
         errorMessage = null
@@ -82,12 +97,7 @@ fun SignUpScreen(
             return
         }
 
-        isLoading = true
-        coroutineScope.launch {
-            delay(1000)
-            isLoading = false
-            onSignUpSuccess()
-        }
+        onSignUpClick(fullName.trim(), phoneNumber.trim(), password)
     }
 
     Column(

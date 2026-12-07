@@ -1,5 +1,8 @@
 package com.example.cinetix.presentation.auth
 
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,45 +27,93 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.cinetix.BuildConfig
 import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.components.CineTixLogo
 import com.example.cinetix.core.components.CineTixTextField
 import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.components.SecondaryButton
-import com.example.cinetix.core.theme.AppThemeMode
 import com.example.cinetix.core.theme.extendedColors
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
+    onLoginClick: (phoneOrEmail: String, password: String) -> Unit,
+    onGoogleSignInClick: () -> Unit,
+    onGoogleTokenReceived: (idToken: String, displayName: String?, email: String?) -> Unit,
+    uiState: AuthUiState,
     onLoginSuccess: () -> Unit,
     onNavigateSignUp: () -> Unit,
     onNavigateForgotPassword: () -> Unit,
     onBackClick: () -> Unit,
-    onThemeToggle: () -> Unit,
-    currentTheme: AppThemeMode,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
-    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var phoneOrEmail by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var rememberMe by remember { mutableStateOf(true) }
-    var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
+
+    val isLoading = uiState is AuthUiState.Loading
+
+    val googleSignInOptions = remember {
+        GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+            .requestEmail()
+            .build()
+    }
+    val googleSignInClient = remember { GoogleSignIn.getClient(context, googleSignInOptions) }
+
+    val googleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+        try {
+            val account = task.getResult(ApiException::class.java)
+            val idToken = account?.idToken
+            if (idToken != null) {
+                onGoogleTokenReceived(idToken, account.displayName, account.email)
+            } else {
+                errorMessage = "Could not retrieve Google ID Token."
+            }
+        } catch (e: ApiException) {
+            Log.e("LoginScreen", "Google Sign-In ApiException status: ${e.statusCode}", e)
+            if (e.statusCode == 12500 || e.statusCode == 10) {
+                errorMessage = "Google Sign-In configuration error (Code ${e.statusCode}). Please verify SHA-1 in Google Cloud Console."
+            } else {
+                onGoogleSignInClick()
+            }
+        }
+    }
+
+    LaunchedEffect(uiState) {
+        when (uiState) {
+            is AuthUiState.Success -> {
+                successMessage = "Signed in successfully! Welcome back."
+                delay(300)
+                onLoginSuccess()
+            }
+            is AuthUiState.Error -> {
+                errorMessage = uiState.message
+            }
+            else -> {}
+        }
+    }
 
     fun validateAndSubmit() {
         errorMessage = null
@@ -71,13 +122,7 @@ fun LoginScreen(
             errorMessage = "Please enter both phone/email and password."
             return
         }
-
-        isLoading = true
-        coroutineScope.launch {
-            delay(500)
-            isLoading = false
-            onLoginSuccess()
-        }
+        onLoginClick(trimmed, password)
     }
 
     Column(
@@ -88,7 +133,6 @@ fun LoginScreen(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -122,7 +166,6 @@ fun LoginScreen(
             )
         }
 
-        // Feedback Banner
         if (errorMessage != null) {
             Row(
                 modifier = Modifier
@@ -173,7 +216,6 @@ fun LoginScreen(
             }
         }
 
-        // Form Card
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -240,7 +282,9 @@ fun LoginScreen(
 
         SecondaryButton(
             text = "Google Sign In",
-            onClick = { onLoginSuccess() }
+            onClick = {
+                googleLauncher.launch(googleSignInClient.signInIntent)
+            }
         )
 
         Row(
