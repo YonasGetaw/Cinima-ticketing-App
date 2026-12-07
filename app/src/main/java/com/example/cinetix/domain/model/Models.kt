@@ -106,6 +106,7 @@ data class User(
     val id: String,
     val fullName: String,
     val phoneOrEmail: String,
+    val role: String = "CUSTOMER",
     val avatarUrl: String? = null,
     val rewardPoints: Int = 120
 )

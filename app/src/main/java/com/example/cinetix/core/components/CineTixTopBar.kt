@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.statusBarsPadding
 import com.example.cinetix.core.theme.AppThemeMode
 import com.example.cinetix.core.theme.extendedColors
 
@@ -47,7 +48,8 @@ fun CineTixTopBar(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -69,7 +71,7 @@ fun CineTixTopBar(
                 )
             }
         } else {
-            CineTixLogo(iconSize = 24.dp)
+            CineTixLogo(iconSize = 20.dp, showText = false)
         }
 
         // Location Selector Chip

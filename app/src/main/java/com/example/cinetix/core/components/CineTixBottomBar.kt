@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.example.cinetix.core.theme.extendedColors
 
 enum class BottomNavDestination(
@@ -56,6 +57,7 @@ fun CineTixBottomBar(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .border(width = 1.dp, color = extendedColors.border)
+            .navigationBarsPadding()
             .padding(vertical = 8.dp, horizontal = 12.dp)
     ) {
         Row(

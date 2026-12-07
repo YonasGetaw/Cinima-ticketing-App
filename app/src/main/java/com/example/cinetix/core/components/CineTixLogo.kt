@@ -1,7 +1,6 @@
 package com.example.cinetix.core.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -29,6 +27,7 @@ import com.example.cinetix.core.theme.extendedColors
 fun CineTixLogo(
     modifier: Modifier = Modifier,
     iconSize: Dp = 32.dp,
+    showText: Boolean = true,
     showTagline: Boolean = false
 ) {
     val extendedColors = MaterialTheme.extendedColors
@@ -58,23 +57,25 @@ fun CineTixLogo(
                 )
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Cine",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = (iconSize.value * 0.75).sp
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Tix",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = (iconSize.value * 0.75).sp
-                    ),
-                    color = extendedColors.goldPrimary
-                )
+            if (showText) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Cine",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = (iconSize.value * 0.75).sp
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Tix",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = (iconSize.value * 0.75).sp
+                        ),
+                        color = extendedColors.goldPrimary
+                    )
+                }
             }
         }
 

@@ -6,16 +6,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.example.cinetix.core.components.SeatItem
+import com.example.cinetix.core.datastore.UserPreferences
+import com.example.cinetix.core.network.SupabaseClientModule
 import com.example.cinetix.core.theme.AppLanguage
 import com.example.cinetix.core.theme.AppThemeMode
 import com.example.cinetix.data.repository.MockDataRepository
+import com.example.cinetix.data.repository.SupabaseAuthRepositoryImpl
 import com.example.cinetix.domain.model.Cinema
 import com.example.cinetix.domain.model.Movie
 import com.example.cinetix.domain.model.Showtime
+import com.example.cinetix.presentation.auth.AuthViewModel
 import com.example.cinetix.presentation.auth.ForgotPasswordScreen
 import com.example.cinetix.presentation.auth.LoginScreen
 import com.example.cinetix.presentation.auth.SignUpScreen
@@ -59,15 +66,21 @@ object NavRoutes {
 @Composable
 fun CineTixNavGraph(
     navController: NavHostController,
-    isLoggedIn: Boolean,
-    onLoginSuccess: () -> Unit,
-    onLogout: () -> Unit,
     currentTheme: AppThemeMode,
     currentLanguage: AppLanguage,
     onThemeChange: (AppThemeMode) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val userPreferences = remember { UserPreferences(context) }
+    val authRepository = remember { SupabaseAuthRepositoryImpl(SupabaseClientModule.client, userPreferences) }
+    val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory(authRepository))
+
+    val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
+    val isLoggedIn by authViewModel.isLoggedIn.collectAsStateWithLifecycle()
+    val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
+
     var selectedMovie by remember { mutableStateOf<Movie?>(null) }
     var selectedCinema by remember { mutableStateOf<Cinema?>(null) }
     var selectedShowtime by remember { mutableStateOf<Showtime?>(null) }
@@ -78,14 +91,15 @@ fun CineTixNavGraph(
 
     NavHost(
         navController = navController,
-        startDestination = if (isLoggedIn) NavRoutes.HOME else NavRoutes.SPLASH,
+        startDestination = NavRoutes.SPLASH,
         modifier = modifier
     ) {
         // Auth Routes
         composable(NavRoutes.SPLASH) {
             SplashScreen(
                 onNavigateNext = {
-                    navController.navigate(if (isLoggedIn) NavRoutes.HOME else NavRoutes.WELCOME) {
+                    val targetRoute = if (isLoggedIn) NavRoutes.HOME else NavRoutes.WELCOME
+                    navController.navigate(targetRoute) {
                         popUpTo(NavRoutes.SPLASH) { inclusive = true }
                     }
                 }
@@ -94,47 +108,78 @@ fun CineTixNavGraph(
 
         composable(NavRoutes.WELCOME) {
             WelcomeScreen(
-                onNavigateLogin = { navController.navigate(NavRoutes.LOGIN) },
-                onNavigateSignUp = { navController.navigate(NavRoutes.SIGN_UP) }
+                onNavigateLogin = {
+                    authViewModel.resetUiState()
+                    navController.navigate(NavRoutes.LOGIN)
+                },
+                onNavigateSignUp = {
+                    authViewModel.resetUiState()
+                    navController.navigate(NavRoutes.SIGN_UP)
+                }
             )
         }
 
         composable(NavRoutes.LOGIN) {
             LoginScreen(
-                onLoginSuccess = {
-                    onLoginSuccess()
-                    navController.navigate(NavRoutes.HOME) {
-                        popUpTo(NavRoutes.LOGIN) { inclusive = true }
-                    }
+                onLoginClick = { phoneOrEmail, password ->
+                    authViewModel.login(phoneOrEmail, password)
                 },
-                onNavigateSignUp = { navController.navigate(NavRoutes.SIGN_UP) },
+                onGoogleSignInClick = {
+                    authViewModel.loginWithGoogle(context)
+                },
+                onGoogleTokenReceived = { token, displayName, email ->
+                    authViewModel.loginWithGoogleToken(token, displayName, email)
+                },
+                uiState = authUiState,
+                onLoginSuccess = {
+                    navController.navigate(NavRoutes.HOME) {
+                        popUpTo(NavRoutes.SPLASH) { inclusive = true }
+                    }
+                    authViewModel.resetUiState()
+                },
+                onNavigateSignUp = {
+                    authViewModel.resetUiState()
+                    navController.navigate(NavRoutes.SIGN_UP)
+                },
                 onNavigateForgotPassword = { navController.navigate(NavRoutes.FORGOT_PASSWORD) },
                 onBackClick = {
+                    authViewModel.resetUiState()
                     if (!navController.popBackStack()) {
                         navController.navigate(NavRoutes.WELCOME)
                     }
-                },
-                onThemeToggle = { onThemeChange(if (currentTheme == AppThemeMode.DARK) AppThemeMode.LIGHT else AppThemeMode.DARK) },
-                currentTheme = currentTheme
+                }
             )
         }
 
         composable(NavRoutes.SIGN_UP) {
             SignUpScreen(
-                onSignUpSuccess = {
-                    onLoginSuccess()
-                    navController.navigate(NavRoutes.HOME) {
-                        popUpTo(NavRoutes.SIGN_UP) { inclusive = true }
-                    }
+                onSignUpClick = { fullName, phoneNumber, password ->
+                    authViewModel.signUp(fullName, phoneNumber, password)
                 },
-                onNavigateLogin = { navController.navigate(NavRoutes.LOGIN) },
-                onBackClick = { navController.popBackStack() }
+                uiState = authUiState,
+                onSignUpSuccess = {
+                    navController.navigate(NavRoutes.HOME) {
+                        popUpTo(NavRoutes.SPLASH) { inclusive = true }
+                    }
+                    authViewModel.resetUiState()
+                },
+                onNavigateLogin = {
+                    authViewModel.resetUiState()
+                    navController.navigate(NavRoutes.LOGIN)
+                },
+                onBackClick = {
+                    authViewModel.resetUiState()
+                    navController.popBackStack()
+                }
             )
         }
 
         composable(NavRoutes.FORGOT_PASSWORD) {
             ForgotPasswordScreen(
-                onNavigateLogin = { navController.navigate(NavRoutes.LOGIN) },
+                onNavigateLogin = {
+                    authViewModel.resetUiState()
+                    navController.navigate(NavRoutes.LOGIN)
+                },
                 onBackClick = { navController.popBackStack() }
             )
         }
@@ -167,12 +212,13 @@ fun CineTixNavGraph(
 
         composable(NavRoutes.PROFILE) {
             ProfileScreen(
+                currentUser = currentUser,
                 onNavigateBookings = { navController.navigate(NavRoutes.BOOKINGS) },
                 onNavigateSettings = { navController.navigate(NavRoutes.SETTINGS) },
                 onLogout = {
-                    onLogout()
+                    authViewModel.logout()
                     navController.navigate(NavRoutes.LOGIN) {
-                        popUpTo(NavRoutes.HOME) { inclusive = true }
+                        popUpTo(NavRoutes.SPLASH) { inclusive = true }
                     }
                 }
             )

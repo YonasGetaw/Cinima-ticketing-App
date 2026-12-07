@@ -37,16 +37,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.data.repository.MockDataRepository
+import com.example.cinetix.domain.model.User
 
 @Composable
 fun ProfileScreen(
+    currentUser: User?,
     onNavigateBookings: () -> Unit,
     onNavigateSettings: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
-    val user = MockDataRepository.sampleUser
+    val user = currentUser ?: MockDataRepository.sampleUser
 
     Column(
         modifier = modifier
