@@ -181,27 +181,42 @@ fun CinemaSelectionScreen(
                             color = extendedColors.goldPrimary
                         )
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            MockDataRepository.sampleShowtimes.filter { it.cinemaId == cinema.id }.forEach { st ->
+                        val cinemaShowtimes = remember(cinema.id, movie.id) {
+                            val filtered = MockDataRepository.sampleShowtimes.filter { it.cinemaId == cinema.id && it.movieId == movie.id }
+                            if (filtered.isNotEmpty()) filtered else MockDataRepository.sampleShowtimes.filter { it.cinemaId == cinema.id }
+                        }
+
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            contentPadding = PaddingValues(vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(cinemaShowtimes, key = { it.id }) { st ->
                                 val isStSelected = selectedShowtime?.id == st.id
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(if (isStSelected) extendedColors.goldPrimary else extendedColors.surfaceSecondary)
-                                        .border(1.dp, if (isStSelected) extendedColors.goldPrimary else extendedColors.border, RoundedCornerShape(8.dp))
+                                        .border(
+                                            1.dp,
+                                            if (isStSelected) extendedColors.goldPrimary else extendedColors.border,
+                                            RoundedCornerShape(8.dp)
+                                        )
                                         .clickable { selectedShowtime = st }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
                                             text = st.time,
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = if (isStSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                            color = if (isStSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
                                         )
                                         Text(
                                             text = "${st.format} • ${st.ticketPriceEtb.toInt()} ETB",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (isStSelected) MaterialTheme.colorScheme.onPrimary else extendedColors.onSurfaceMuted
+                                            color = if (isStSelected) MaterialTheme.colorScheme.onPrimary else extendedColors.onSurfaceMuted,
+                                            maxLines = 1
                                         )
                                     }
                                 }
