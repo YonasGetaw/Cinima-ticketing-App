@@ -23,7 +23,7 @@ object MockDataRepository {
         id = "usr_001",
         fullName = "Dawit Mekonnen",
         phoneOrEmail = "+251 911 234 567",
-        avatarUrl = "https://lh3.googleusercontent.com/aida/ALJJyrAVma0mP2l59HITAuh_XjucGOjChKEKAUI348f2th6Sixt6oeqN0PHUF4jK4vGZ48SIlad0qnt1puf81sthgQLLxoCb77ZmHBq99tUkYqEjiaEXBS5OgaTKYurVxttymzIKHxtXPPhIM4CkzbdNShGZl47CUjBpbvyMtgtJKwm8ymUwAAvg28wJYFgs6W2xzXipZLsoCobCc7wCzhklSfoEofeqikWHPttSz_4RaxcidCsUQ0nWBw",
+        avatarUrl = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400",
         rewardPoints = 240
     )
 
@@ -41,8 +41,8 @@ object MockDataRepository {
             synopsis = "An inspiring journey across Ethiopia's breathtaking landscapes, capturing human resilience, ancient heritage, and friendship.",
             director = "Ermias Tadesse",
             cast = listOf("Girum Ermias", "Mahder Assefa", "Solomon Bogale"),
-            posterUrl = "https://lh3.googleusercontent.com/aida/ALJJyrD55wwTrMG_s08jkBCveFTmXkmSU1AZg3bPIdncsGi75KS9RIZAT02K3N44SLQi5EGpnMbaqPT0dYThBGOZ5O3zZgF_lZrslOHYakR0Rcji1NCtuSNl2pvr5ftS2lJbFc_NcumGHvu7dvBD-Hu9Bgcz1y3Q8Q9dM0FCNZmbaV81CYW9WjD1Zj1reIgy8lwEB180mI-qKh4SOcaO21HnXYoAsgpW4nyD-oIIxZBuI5ePEhhkraDCfuid6_iH",
-            backdropUrl = "https://lh3.googleusercontent.com/aida/ALJJyrD0egGQOd6BOQyn8YkO8yOoE3hZAalA-MyeLPUdvvLX-5wG3vGFRrbSoDqa7ZA2ObqwGSXO0kESWfoJCerZRcptZYZ7JL0HRbdnXc_5bCouTLkD9flTA8STQMsvMvkmHBpx1S0gCc7PR13z8jP6mBv1p6dyWHgxzEwGL-YJuE3LN94OuEuX3Wr6wM7P3UtF3IzYY1AwrN5SEv0Yi8oY1MU95t4hKpTGd_Yh883AgdqTbv9U7J9DUqqnSu8",
+            posterUrl = "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=600",
+            backdropUrl = "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1000",
             isFeatured = true,
             isFavorite = true
         ),
@@ -59,8 +59,8 @@ object MockDataRepository {
             synopsis = "A high-octane action thriller set in the heart of Addis Ababa following an undercover officer on a perilous mission.",
             director = "Alemayehu Tilahun",
             cast = listOf("Sayat Demissie", "Hana Yohannes"),
-            posterUrl = "https://lh3.googleusercontent.com/aida/ALJJyrCP1mHdf5DIz8LlIHlNWdjLRGRy5fKe9-U2DuxybWbTL18CnPhESXILdbIyoRMk5U4Ro4oG9Nk2acrF-KL2Ofzv6sj8I02N2k7qWvi1mfJOfKJQ3s4hLQRcOzAm0Pjxt_dgu9irli7yip0iIH8dz3tdYrLdIBVuGX4_bUld4e55leSEpaRsR6QtRhqMwHC5AjdU86ku04lzNgi4hyVBBwfTxt_kyJdLV9MIUgKtwgKe0gQ88nf4mQfHnzk",
-            backdropUrl = "https://lh3.googleusercontent.com/aida/ALJJyrCP1mHdf5DIz8LlIHlNWdjLRGRy5fKe9-U2DuxybWbTL18CnPhESXILdbIyoRMk5U4Ro4oG9Nk2acrF-KL2Ofzv6sj8I02N2k7qWvi1mfJOfKJQ3s4hLQRcOzAm0Pjxt_dgu9irli7yip0iIH8dz3tdYrLdIBVuGX4_bUld4e55leSEpaRsR6QtRhqMwHC5AjdU86ku04lzNgi4hyVBBwfTxt_kyJdLV9MIUgKtwgKe0gQ88nf4mQfHnzk",
+            posterUrl = "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=600",
+            backdropUrl = "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=1000",
             isFeatured = true
         ),
         Movie(
@@ -76,8 +76,8 @@ object MockDataRepository {
             synopsis = "A heartwarming tale of family bonds, traditional coffee ceremonies, and urban romance in Kazanchis.",
             director = "Surafel Fitsum",
             cast = listOf("Meseret Mebrate", "Kaleb Daniel"),
-            posterUrl = "https://lh3.googleusercontent.com/aida/ALJJyrB7QLVD30ogned1HrAvjI-cm3qWHdWlBTUVvyCWksdKIky5-Us7xyTo6GrWEWXrsqUGLFj4hLXbtBR9dKz1q0y3c0-2NqB20DekZWbulbeDEQ4vKHKLCLxzJeZKc81inQDL_uSpp5vA80g2XM7rnhfm6ju3ha6HhBzml_Uf28owDqGnxyG97KUNukFZcAcEOXD08xWsOrEMOemk09cwn96lud08LxnYC3E_Z7DZnMDh1Y3Z-yiB",
-            backdropUrl = "https://lh3.googleusercontent.com/aida/ALJJyrB7QLVD30ogned1HrAvjI-cm3qWHdWlBTUVvyCWksdKIky5-Us7xyTo6GrWEWXrsqUGLFj4hLXbtBR9dKz1q0y3c0-2NqB20DekZWbulbeDEQ4vKHKLCLxzJeZKc81inQDL_uSpp5vA80g2XM7rnhfm6ju3ha6HhBzml_Uf28owDqGnxyG97KUNukFZcAcEOXD08xWsOrEMOemk09cwn96lud08LxnYC3E_Z7DZnMDh1Y3Z-yiB",
+            posterUrl = "https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=600",
+            backdropUrl = "https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=1000",
             isFeatured = true
         )
     )
@@ -98,8 +98,8 @@ object MockDataRepository {
             synopsis = "An epic interstellar mission to rescue a lost deep-space expedition near a dying star.",
             director = "Ridley Scott",
             cast = listOf("Paul Mescal", "Pedro Pascal", "Denzel Washington"),
-            posterUrl = "https://lh3.googleusercontent.com/aida/ALJJyrAtjzGpT_KmCehtDdF0wfONoFxwJbdZYwNfBm3whhYJsSLXqVzKzH8LLPwenI1Ojh42hhEC-NmD1kVGMwMI464ddtF30WMsxp43omzYL5VqUsj1m7WR809Nt-RpfVUlDxDypqn4WxcKzRCZt8VjyZhrawKGWRSrzdKxS2PkL8XWbePoV1zxtW_sSi6xV9fw3uLEdo73tEF0dhcjf6lKzlWua7e5vYyNkhtFP0DLTXA9cxuoEwV3kagDhCWLkGY",
-            backdropUrl = "https://lh3.googleusercontent.com/aida/ALJJyrAtjzGpT_KmCehtDdF0wfONoFxwJbdZYwNfBm3whhYJsSLXqVzKzH8LLPwenI1Ojh42hhEC-NmD1kVGMwMI464ddtF30WMsxp43omzYL5VqUsj1m7WR809Nt-RpfVUlDxDypqn4WxcKzRCZt8VjyZhrawKGWRSrzdKxS2PkL8XWbePoV1zxtW_sSi6xV9fw3uLEdo73tEF0dhcjf6lKzlWua7e5vYyNkhtFP0DLTXA9cxuoEwV3kagDhCWLkGY"
+            posterUrl = "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=600",
+            backdropUrl = "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1000"
         )
     )
 
@@ -109,20 +109,20 @@ object MockDataRepository {
             title = "Lions of Adwa",
             titleAmharic = "የአድዋ አንበሶች",
             openingDate = "Opens Dec 18",
-            posterUrl = "https://lh3.googleusercontent.com/aida/ALJJyrAqGWy200mSkxMwANBG1ZOo5WUWUCje4y8z1aI2N3E4T8O1T5X4gPkze-d9kjqtjm4UYr7bNnlRdvXl3NAiWU57j1t4s_47KIH6q31_TxWzidPvo69G7St-w0d587AJtJhv0bNIEtkEvJsdp5YEIx-iNtNPVceAT4Xeg-IRJN-qEc6CDT2MMO66xKB5kLay_qacSmC5lFpDbuchmLpELx6j5dBe00zqCI4_0sWQGmUVoefJ011GIn0rBcidEYg"
+            posterUrl = "https://images.unsplash.com/photo-1534447677768-be436bb09401?w=600"
         ),
         ComingSoonMovie(
             id = "cs_2",
             title = "Buna Time",
             titleAmharic = "የቡና ሰዓት",
             openingDate = "Opens Dec 24",
-            posterUrl = "https://lh3.googleusercontent.com/aida/ALJJyrA_bFRD4Hbru3NgIcBGNY-An_S_QoxCOjMaRrb5DOS5EyX1Y5060SJ4unsHNE2NypC7ya0EKmC0K_k_AqigF9AWRo5ex1Pgwe_fehPtxHZPkXPnV3VO42wtOtW7GeMSShbTHsdYQw5QrzDUkZsAOWeX73-y_Gj5w7bQvecD8xgxHGUmd3q11GQ3PGO6HOnqo0QCI9YhaWqVPJdUR4dNX_Dx23fPkZzYuHIY7XJuETDjmoRg8f5o4dL-5_i2Iwo"
+            posterUrl = "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=600"
         ),
         ComingSoonMovie(
             id = "cs_3",
             title = "Saffron Nights",
             openingDate = "Opens Jan 02",
-            posterUrl = "https://lh3.googleusercontent.com/aida/ALJJyrC_AaZtSurQmp-P_FeG7KCrxfjEuBjXtaeAsMu5Cg2HmINfLbwU8YRGIfuTHPmyGpZzSjHBVPPCMY2ePbmAZLnO0_PFkA0wh7NzFE5JwhVrNGlte5-CJ4rtoDABr2WnvLHQY4anKBm3X8XdohyoqUBCxdkOqSPku-tUho9NxB5P5RI4aPdN8iS3FOikPClWq3iDi-ocm9UC0fDepVdOKTF4ltVS10ePmlF-zgAcOm4d4YGf7aj3Gp2lEN04k7GwGg"
+            posterUrl = "https://images.unsplash.com/photo-1485846234645-a62644f84728?w=600"
         )
     )
 
@@ -132,7 +132,7 @@ object MockDataRepository {
             name = "Edna Mall Cinema",
             location = "Bole, Addis Ababa",
             startingPriceEtb = 200.0,
-            imageUrl = "https://lh3.googleusercontent.com/aida/ALJJyrBWUXeQQg4Sdepj61gHFRuSIn_uAxZn3x22WxVfQNEzyZl_NPZeNMR_vwbqZMD1m06DS3EGhxxHpnaMfff_KihdGRx0PO2k2QY18p5_x_S4tiAetw-0WWCXJyTp2KOY9llXcr4c_Zzi6PnycU-KqPg_fajXOz9lJw0P5qVVcwwGWvsnrbSqSeMtscnu5UeKG1UU8dWMNCqm_GfCR8dQ7fgmpVMDrGO7BJW038IkH4NCJKRdl1yL-jsq8mms",
+            imageUrl = "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=600",
             showtimes = listOf("14:30", "17:45", "20:30")
         ),
         PopularCinema(
@@ -140,7 +140,7 @@ object MockDataRepository {
             name = "Century Cinema",
             location = "Kazanchis · Gurd Shola",
             startingPriceEtb = 220.0,
-            imageUrl = "https://lh3.googleusercontent.com/aida/ALJJyrC6tqywtrLxxgU1C3qTLHNtfFz__zSuxs133IqU3pGC-DG9JTjpCy8R0w8Yidd9_I0dn0u5B6agGqeGooK_qtuApxNowiaKvXewwOkzww7qYDmdn2pzMgHKpdaO5GpOsQ4Vjz3t436O4Ezu4xrag8PFZrqzZ0GkiRXfadW2LDl3qIJAxwdQygURauB0IkLmD9IbwImCBTaY-jU3cJaLCgqHJERkf5DXu2pYddcupBm5ucxuS5cvcqJbCg",
+            imageUrl = "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=600",
             showtimes = listOf("15:00", "18:15", "21:00")
         ),
         PopularCinema(
@@ -148,7 +148,7 @@ object MockDataRepository {
             name = "Empire Cinema",
             location = "Piassa, Addis Ababa",
             startingPriceEtb = 150.0,
-            imageUrl = "https://lh3.googleusercontent.com/aida/ALJJyrC5EojdlW9MoHaNoHmkLRouCinvw4llQAYpIpXw0nJEQZ2BddQNtBEPaFAgIhEhF8Vd85NGkC4iNFs-nuYz5aFjV5Ob--e97yrmRgaxImY0mz-Vk7m_Gi9ZAxdPlvA-v3fNlEqzAqv5FLWbjldzRhsdaGChr-c0rsT4TsTmDQ89n1DyaxntL88Vm3G0NNb9FGqrHG6L4oHWp1kmp9g4OSAa1Ld5IhzoK6iWLjCQRoqUUktSWna0wfHX",
+            imageUrl = "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=600",
             showtimes = listOf("13:30", "16:30", "19:30")
         )
     )
