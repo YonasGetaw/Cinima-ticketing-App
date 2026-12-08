@@ -83,6 +83,7 @@ data class Ticket(
     val date: String,
     val time: String,
     val seatsSummary: String,
+    val snacksSummary: String? = null,
     val totalPriceEtb: Double,
     val qrCodeData: String,
     val isValid: Boolean = true
@@ -116,5 +117,6 @@ data class NotificationItem(
     val title: String,
     val message: String,
     val timestamp: String,
-    val isRead: Boolean = false
+    val isRead: Boolean = false,
+    val targetRoute: String? = null
 )

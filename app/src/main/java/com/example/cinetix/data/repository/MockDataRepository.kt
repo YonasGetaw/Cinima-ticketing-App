@@ -189,9 +189,9 @@ object MockDataRepository {
     )
 
     val sampleNotifications = listOf(
-        NotificationItem("n_1", "Booking Confirmed!", "Your ticket for Yegna Guzo at Edna Mall Cinema is ready.", "10 mins ago", false),
-        NotificationItem("n_2", "20% Off Telebirr Tuesday", "Book any Ethiopian movie ticket with Telebirr and get instant cashback.", "1 hour ago", false),
-        NotificationItem("n_3", "New Release Alert", "Lions of Adwa advance booking is now open!", "1 day ago", true)
+        NotificationItem("n_1", "Booking Confirmed!", "Your ticket for Yegna Guzo at Edna Mall Cinema is ready.", "10 mins ago", false, com.example.cinetix.navigation.NavRoutes.TICKETS),
+        NotificationItem("n_2", "20% Off Telebirr Tuesday", "Book any Ethiopian movie ticket with Telebirr and get instant cashback.", "1 hour ago", false, com.example.cinetix.navigation.NavRoutes.HOME),
+        NotificationItem("n_3", "New Release Alert", "Lions of Adwa advance booking is now open!", "1 day ago", true, com.example.cinetix.navigation.NavRoutes.HOME)
     )
 
     fun getSeatsForShowtime(showtimeId: String): List<SeatItem> {

@@ -89,6 +89,11 @@ fun CheckoutScreen(
                 totalPriceEtb = totalEtb,
                 qrCodeData = "CINETIX-$bookingRef-${cinema.locationName}-$seatsSummary"
             )
+            com.example.cinetix.data.repository.NotificationRepository.addNotification(
+                title = "Booking Confirmed! (Ref: $bookingRef)",
+                message = "Your ticket for ${movie.title} at ${cinema.name} ($seatsSummary) is ready.",
+                targetRoute = com.example.cinetix.navigation.NavRoutes.TICKETS
+            )
             onPaymentSuccess(ticket)
         }
     }

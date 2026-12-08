@@ -37,6 +37,9 @@ fun CineTixMainApp() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: NavRoutes.SPLASH
 
+    val notifications by com.example.cinetix.data.repository.NotificationRepository.notifications.collectAsState()
+    val unreadCount = notifications.count { !it.isRead }
+
     val isMainTabRoute = currentRoute in listOf(
         NavRoutes.HOME,
         NavRoutes.BOOKINGS,
@@ -57,6 +60,7 @@ fun CineTixMainApp() {
                             }
                         },
                         currentTheme = currentTheme,
+                        unreadCount = unreadCount,
                         onNotificationClick = {
                             navController.navigate(NavRoutes.NOTIFICATIONS)
                         }
@@ -68,10 +72,14 @@ fun CineTixMainApp() {
                     CineTixBottomBar(
                         currentRoute = currentRoute,
                         onNavigate = { destination ->
-                            navController.navigate(destination.route) {
-                                popUpTo(NavRoutes.HOME) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
+                            if (currentRoute != destination.route) {
+                                navController.navigate(destination.route) {
+                                    popUpTo(NavRoutes.HOME) {
+                                        saveState = destination.route != NavRoutes.HOME
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = destination.route != NavRoutes.HOME
+                                }
                             }
                         }
                     )

@@ -275,8 +275,12 @@ fun CineTixNavGraph(
                     subtotalEtb = bookingSubtotalEtb,
                     onPaymentSuccess = { newTicket ->
                         userTickets.value = (listOf(newTicket) + userTickets.value).toMutableList()
+                        selectedMovie = null
+                        selectedCinema = null
+                        selectedShowtime = null
+                        selectedSeats = emptyList()
                         navController.navigate(NavRoutes.TICKETS) {
-                            popUpTo(NavRoutes.HOME) { inclusive = false }
+                            popUpTo(NavRoutes.HOME) { inclusive = true }
                         }
                     },
                     onBackClick = { navController.popBackStack() }
@@ -308,6 +312,15 @@ fun CineTixNavGraph(
 
         composable(NavRoutes.NOTIFICATIONS) {
             NotificationsScreen(
+                onNavigate = { route ->
+                    navController.navigate(route) {
+                        popUpTo(NavRoutes.HOME) {
+                            saveState = false
+                            inclusive = (route == NavRoutes.HOME)
+                        }
+                        launchSingleTop = true
+                    }
+                },
                 onBackClick = { navController.popBackStack() }
             )
         }

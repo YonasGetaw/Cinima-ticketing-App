@@ -68,6 +68,11 @@ fun SnackCartScreen(
             delay(1200)
             isLoading = false
             isOrderConfirmed = true
+            com.example.cinetix.data.repository.NotificationRepository.addNotification(
+                title = "Snack Order Confirmed!",
+                message = "Your order of ${selectedSnacksList.sumOf { it.second }} item(s) (${totalAmountEtb.toInt()} ETB) is ready for pickup at the counter.",
+                targetRoute = com.example.cinetix.navigation.NavRoutes.SNACKS
+            )
         }
     }
 
