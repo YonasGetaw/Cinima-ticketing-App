@@ -94,7 +94,8 @@ fun MyTicketsScreen(
                         showtime = ticket.time,
                         seats = ticket.seatsSummary,
                         bookingRef = ticket.bookingReference,
-                        totalPriceEtb = ticket.totalPriceEtb
+                        totalPriceEtb = ticket.totalPriceEtb,
+                        snacksSummary = ticket.snacksSummary
                     )
                 }
             }

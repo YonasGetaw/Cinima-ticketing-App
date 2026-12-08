@@ -43,6 +43,7 @@ fun TicketCard(
     seats: String,
     bookingRef: String,
     totalPriceEtb: Double,
+    snacksSummary: String? = null,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
@@ -155,6 +156,22 @@ fun TicketCard(
                     text = seats,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        if (!snacksSummary.isNullOrBlank()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(extendedColors.goldPrimary.copy(alpha = 0.12f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "🍿 Snacks & Drinks: $snacksSummary",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = extendedColors.goldPrimary
                 )
             }
         }

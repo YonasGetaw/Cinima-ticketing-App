@@ -85,6 +85,7 @@ fun CineTixNavGraph(
     var selectedCinema by remember { mutableStateOf<Cinema?>(null) }
     var selectedShowtime by remember { mutableStateOf<Showtime?>(null) }
     var selectedSeats by remember { mutableStateOf<List<SeatItem>>(emptyList()) }
+    var selectedSnacks by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var bookingSubtotalEtb by remember { mutableStateOf(0.0) }
 
     val userTickets = remember { mutableStateOf(MockDataRepository.sampleTickets.toMutableList()) }
@@ -255,8 +256,9 @@ fun CineTixNavGraph(
                     movie = selectedMovie!!,
                     cinema = selectedCinema!!,
                     showtime = selectedShowtime!!,
-                    onProceedToCheckout = { seats, subtotal ->
+                    onProceedToCheckout = { seats, snacksMap, subtotal ->
                         selectedSeats = seats
+                        selectedSnacks = snacksMap
                         bookingSubtotalEtb = subtotal
                         navController.navigate(NavRoutes.CHECKOUT)
                     },
@@ -272,7 +274,8 @@ fun CineTixNavGraph(
                     cinema = selectedCinema!!,
                     showtime = selectedShowtime!!,
                     selectedSeats = selectedSeats,
-                    subtotalEtb = bookingSubtotalEtb,
+                    selectedSnacks = selectedSnacks,
+                    ticketsSubtotalEtb = bookingSubtotalEtb,
                     onPaymentSuccess = { newTicket ->
                         userTickets.value = (listOf(newTicket) + userTickets.value).toMutableList()
                         navController.navigate(NavRoutes.TICKETS) {
