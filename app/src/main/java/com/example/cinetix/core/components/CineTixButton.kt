@@ -33,7 +33,7 @@ import com.example.cinetix.core.theme.extendedColors
 fun PrimaryButton(
     text: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier.fillMaxWidth(),
     enabled: Boolean = true,
     isLoading: Boolean = false,
     icon: ImageVector? = null
@@ -43,12 +43,11 @@ fun PrimaryButton(
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp)
+            .height(48.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(backgroundColor)
             .clickable(enabled = enabled && !isLoading, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {
         if (isLoading) {
@@ -84,7 +83,7 @@ fun PrimaryButton(
 fun SecondaryButton(
     text: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier.fillMaxWidth(),
     enabled: Boolean = true,
     icon: ImageVector? = null
 ) {
@@ -92,13 +91,12 @@ fun SecondaryButton(
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp)
+            .height(48.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(extendedColors.surfaceSecondary)
             .border(1.dp, extendedColors.border, RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(

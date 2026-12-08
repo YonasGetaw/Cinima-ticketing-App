@@ -628,8 +628,11 @@ private fun PopularCinemaCard(cinema: PopularCinema) {
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                cinema.showtimes.forEach { time ->
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(cinema.showtimes) { time ->
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
@@ -640,7 +643,8 @@ private fun PopularCinemaCard(cinema: PopularCinema) {
                         Text(
                             text = time,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
                         )
                     }
                 }

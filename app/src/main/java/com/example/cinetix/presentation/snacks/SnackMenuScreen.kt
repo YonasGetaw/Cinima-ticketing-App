@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -32,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.components.SnackCard
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.data.repository.MockDataRepository
@@ -138,9 +138,11 @@ fun SnackMenuScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, extendedColors.border)
-                    .padding(16.dp)
+                    .border(1.dp, extendedColors.goldPrimary.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -148,20 +150,30 @@ fun SnackMenuScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.ShoppingCart,
-                            contentDescription = null,
-                            tint = extendedColors.goldPrimary,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(extendedColors.goldPrimary.copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ShoppingCart,
+                                contentDescription = null,
+                                tint = extendedColors.goldPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
                         Column {
                             Text(
-                                text = "$totalItemCount items in cart",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = "$totalItemCount item${if (totalItemCount > 1) "s" else ""} in cart",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extendedColors.onSurfaceMuted
                             )
                             Text(
                                 text = "${totalAmountEtb.toInt()} ETB",
@@ -171,11 +183,20 @@ fun SnackMenuScreen(
                         }
                     }
 
-                    PrimaryButton(
-                        text = "View Cart",
-                        onClick = { onNavigateCart(cartQuantities.toMap()) },
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(extendedColors.goldPrimary)
+                            .clickable { onNavigateCart(cartQuantities.toMap()) }
+                            .padding(horizontal = 22.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "View Cart",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }
                 }
             }
         }
