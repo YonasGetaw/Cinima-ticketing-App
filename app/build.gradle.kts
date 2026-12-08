@@ -28,10 +28,12 @@ android {
         val supabaseUrl = localProperties.getProperty("SUPABASE_URL", "")
         val supabaseAnonKey = localProperties.getProperty("SUPABASE_ANON_KEY", "")
         val googleWebClientId = localProperties.getProperty("GOOGLE_WEB_CLIENT_ID", "")
+        val chapaSecretKey = localProperties.getProperty("CHAPA_SECRET_KEY", "")
 
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
+        buildConfigField("String", "CHAPA_SECRET_KEY", "\"$chapaSecretKey\"")
     }
 
     buildTypes {

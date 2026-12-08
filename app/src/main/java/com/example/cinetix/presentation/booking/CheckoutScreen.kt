@@ -58,13 +58,11 @@ fun CheckoutScreen(
     showtime: Showtime,
     selectedSeats: List<SeatItem>,
     subtotalEtb: Double,
-    onPaymentSuccess: (Ticket) -> Unit,
+    onInitiatePayment: (totalEtb: Double, paymentType: PaymentType) -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
-    val coroutineScope = rememberCoroutineScope()
-
     var selectedPaymentType by remember { mutableStateOf(PaymentType.TELEBIRR) }
     var isLoading by remember { mutableStateOf(false) }
 
@@ -72,26 +70,7 @@ fun CheckoutScreen(
     val totalEtb = subtotalEtb + serviceFeeEtb
     val seatsSummary = selectedSeats.joinToString(", ") { it.id }
 
-    fun processPayment() {
-        isLoading = true
-        coroutineScope.launch {
-            delay(1500)
-            isLoading = false
-            val bookingRef = "CTX-${(10000..99999).random()}"
-            val ticket = Ticket(
-                id = "tkt_${(100..999).random()}",
-                bookingReference = bookingRef,
-                movieTitle = movie.title,
-                cinemaName = "${cinema.name} — ${showtime.hallName}",
-                date = showtime.date,
-                time = showtime.time,
-                seatsSummary = "Seats: $seatsSummary",
-                totalPriceEtb = totalEtb,
-                qrCodeData = "CINETIX-$bookingRef-${cinema.locationName}-$seatsSummary"
-            )
-            onPaymentSuccess(ticket)
-        }
-    }
+
 
     Column(
         modifier = modifier
@@ -233,8 +212,10 @@ fun CheckoutScreen(
         }
 
         PrimaryButton(
-            text = "Pay ${totalEtb.toInt()} ETB with ${selectedPaymentType.name.replace("_", " ")}",
-            onClick = { processPayment() },
+            text = "Pay ${totalEtb.toInt()} ETB via Chapa (${selectedPaymentType.name.replace("_", " ")})",
+            onClick = {
+                onInitiatePayment(totalEtb, selectedPaymentType)
+            },
             isLoading = isLoading
         )
     }
