@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,6 +19,7 @@ import com.example.cinetix.core.network.SupabaseClientModule
 import com.example.cinetix.core.theme.AppLanguage
 import com.example.cinetix.core.theme.AppThemeMode
 import com.example.cinetix.data.repository.MockDataRepository
+import com.example.cinetix.data.repository.PaymentRepositoryImpl
 import com.example.cinetix.data.repository.SupabaseAuthRepositoryImpl
 import com.example.cinetix.domain.model.Cinema
 import com.example.cinetix.domain.model.Movie
@@ -28,6 +30,7 @@ import com.example.cinetix.presentation.auth.LoginScreen
 import com.example.cinetix.presentation.auth.SignUpScreen
 import com.example.cinetix.presentation.auth.SplashScreen
 import com.example.cinetix.presentation.auth.WelcomeScreen
+import com.example.cinetix.presentation.booking.ChapaPaymentScreen
 import com.example.cinetix.presentation.booking.CheckoutScreen
 import com.example.cinetix.presentation.booking.SeatSelectionScreen
 import com.example.cinetix.presentation.main.CinemaSelectionScreen
@@ -40,6 +43,7 @@ import com.example.cinetix.presentation.snacks.SnackCartScreen
 import com.example.cinetix.presentation.snacks.SnackMenuScreen
 import com.example.cinetix.presentation.tickets.BookingHistoryScreen
 import com.example.cinetix.presentation.tickets.MyTicketsScreen
+import kotlinx.coroutines.launch
 
 object NavRoutes {
     const val SPLASH = "splash"
@@ -58,6 +62,7 @@ object NavRoutes {
     const val CINEMA_SELECTION = "cinema_selection"
     const val SEAT_SELECTION = "seat_selection"
     const val CHECKOUT = "checkout"
+    const val CHAPA_PAYMENT = "chapa_payment"
     const val SNACK_CART = "snack_cart"
     const val SETTINGS = "settings"
     const val NOTIFICATIONS = "notifications"
@@ -73,8 +78,11 @@ fun CineTixNavGraph(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
     val userPreferences = remember { UserPreferences(context) }
     val authRepository = remember { SupabaseAuthRepositoryImpl(SupabaseClientModule.client, userPreferences) }
+    val paymentRepository = remember { PaymentRepositoryImpl(SupabaseClientModule.client) }
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory(authRepository))
 
     val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
@@ -86,6 +94,7 @@ fun CineTixNavGraph(
     var selectedShowtime by remember { mutableStateOf<Showtime?>(null) }
     var selectedSeats by remember { mutableStateOf<List<SeatItem>>(emptyList()) }
     var bookingSubtotalEtb by remember { mutableStateOf(0.0) }
+    var activeChapaUrl by remember { mutableStateOf("") }
 
     val userTickets = remember { mutableStateOf(MockDataRepository.sampleTickets.toMutableList()) }
 
@@ -273,10 +282,60 @@ fun CineTixNavGraph(
                     showtime = selectedShowtime!!,
                     selectedSeats = selectedSeats,
                     subtotalEtb = bookingSubtotalEtb,
-                    onPaymentSuccess = { newTicket ->
-                        userTickets.value = (listOf(newTicket) + userTickets.value).toMutableList()
-                        navController.navigate(NavRoutes.TICKETS) {
-                            popUpTo(NavRoutes.HOME) { inclusive = false }
+                    onInitiatePayment = { totalAmount, paymentType ->
+                        val txRef = "CTX-${(10000..99999).random()}"
+                        val userEmail = currentUser?.phoneOrEmail ?: "customer@cinetix.app"
+                        val userName = currentUser?.fullName ?: "Customer"
+
+                        coroutineScope.launch {
+                            val result = paymentRepository.initializeChapaPayment(
+                                amountEtb = totalAmount,
+                                email = userEmail,
+                                fullName = userName,
+                                txRef = txRef
+                            )
+                            result.fold(
+                                onSuccess = { checkoutUrl ->
+                                    activeChapaUrl = checkoutUrl
+                                    navController.navigate(NavRoutes.CHAPA_PAYMENT)
+                                },
+                                onFailure = {
+                                    activeChapaUrl = ""
+                                    navController.navigate(NavRoutes.CHAPA_PAYMENT)
+                                }
+                            )
+                        }
+                    },
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
+        }
+
+        composable(NavRoutes.CHAPA_PAYMENT) {
+            if (selectedMovie != null && selectedCinema != null && selectedShowtime != null) {
+                ChapaPaymentScreen(
+                    checkoutUrl = activeChapaUrl,
+                    onPaymentSuccess = {
+                        val txRef = "CTX-${(10000..99999).random()}"
+                        val seatsSummary = selectedSeats.joinToString(", ") { it.id }
+                        val totalEtb = bookingSubtotalEtb + 20.0
+
+                        coroutineScope.launch {
+                            val ticketResult = paymentRepository.createAndSaveTicket(
+                                txRef = txRef,
+                                movieTitle = selectedMovie!!.title,
+                                cinemaName = "${selectedCinema!!.name} — ${selectedShowtime!!.hallName}",
+                                showtimeDate = selectedShowtime!!.date,
+                                showtimeTime = selectedShowtime!!.time,
+                                seatsSummary = "Seats: $seatsSummary",
+                                totalPriceEtb = totalEtb
+                            )
+                            ticketResult.onSuccess { newTicket ->
+                                userTickets.value = (listOf(newTicket) + userTickets.value).toMutableList()
+                                navController.navigate(NavRoutes.TICKETS) {
+                                    popUpTo(NavRoutes.HOME) { inclusive = false }
+                                }
+                            }
                         }
                     },
                     onBackClick = { navController.popBackStack() }
