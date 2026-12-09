@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,6 +33,7 @@ import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.components.SeatGrid
 import com.example.cinetix.core.components.SeatItem
+import com.example.cinetix.core.components.SnackCard
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.data.repository.MockDataRepository
 import com.example.cinetix.domain.model.Cinema
@@ -43,16 +45,22 @@ fun SeatSelectionScreen(
     movie: Movie,
     cinema: Cinema,
     showtime: Showtime,
-    onProceedToCheckout: (List<SeatItem>, Double) -> Unit,
+    onProceedToCheckout: (List<SeatItem>, Map<String, Int>, Double) -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
     val seats = remember { MockDataRepository.getSeatsForShowtime(showtime.id) }
     var selectedSeatIds by remember { mutableStateOf(setOf<String>()) }
+    val selectedSnacks = remember { mutableStateMapOf<String, Int>() }
 
     val selectedSeatsList = seats.filter { it.id in selectedSeatIds }
-    val totalPriceEtb = selectedSeatsList.sumOf { it.priceEtb }
+    val ticketsSubtotal = selectedSeatsList.sumOf { it.priceEtb }
+    val snacksSubtotal = selectedSnacks.entries.sumOf { (id, qty) ->
+        val snack = MockDataRepository.sampleSnacks.firstOrNull { it.id == id }
+        (snack?.priceEtb ?: 0.0) * qty
+    }
+    val grandTotalEtb = ticketsSubtotal + snacksSubtotal
 
     Column(
         modifier = modifier
@@ -103,6 +111,33 @@ fun SeatSelectionScreen(
             }
         )
 
+        // Add Cinema Snacks & Drinks Section
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "Add Cinema Snacks & Drinks (Optional)",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+
+            MockDataRepository.sampleSnacks.forEach { snack ->
+                val qty = selectedSnacks[snack.id] ?: 0
+                SnackCard(
+                    title = snack.name,
+                    category = snack.category,
+                    priceEtb = snack.priceEtb,
+                    imageUrl = snack.imageUrl,
+                    quantity = qty,
+                    onQuantityChange = { newQty ->
+                        if (newQty <= 0) {
+                            selectedSnacks.remove(snack.id)
+                        } else {
+                            selectedSnacks[snack.id] = newQty
+                        }
+                    }
+                )
+            }
+        }
+
         // Summary Bar Card
         Column(
             modifier = Modifier
@@ -133,12 +168,12 @@ fun SeatSelectionScreen(
 
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "Total Price",
+                        text = "Subtotal",
                         style = MaterialTheme.typography.labelMedium,
                         color = extendedColors.onSurfaceMuted
                     )
                     Text(
-                        text = "${totalPriceEtb.toInt()} ETB",
+                        text = "${grandTotalEtb.toInt()} ETB",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = extendedColors.goldPrimary
                     )
@@ -146,10 +181,10 @@ fun SeatSelectionScreen(
             }
 
             PrimaryButton(
-                text = if (selectedSeatsList.isNotEmpty()) "Checkout (${selectedSeatsList.size} Tickets)" else "Select Seats to Continue",
+                text = if (selectedSeatsList.isNotEmpty()) "Proceed to Checkout (${grandTotalEtb.toInt()} ETB)" else "Select Seats to Continue",
                 enabled = selectedSeatsList.isNotEmpty(),
                 onClick = {
-                    onProceedToCheckout(selectedSeatsList, totalPriceEtb)
+                    onProceedToCheckout(selectedSeatsList, selectedSnacks.toMap(), ticketsSubtotal)
                 }
             )
         }

@@ -43,6 +43,7 @@ import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.components.SeatItem
 import com.example.cinetix.core.theme.extendedColors
+import com.example.cinetix.data.repository.MockDataRepository
 import com.example.cinetix.domain.model.Cinema
 import com.example.cinetix.domain.model.Movie
 import com.example.cinetix.domain.model.PaymentType
@@ -57,8 +58,9 @@ fun CheckoutScreen(
     cinema: Cinema,
     showtime: Showtime,
     selectedSeats: List<SeatItem>,
-    subtotalEtb: Double,
-    onInitiatePayment: (totalEtb: Double, paymentType: PaymentType) -> Unit,
+    selectedSnacks: Map<String, Int> = emptyMap(),
+    ticketsSubtotalEtb: Double,
+    onPaymentSuccess: (Ticket) -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -66,11 +68,40 @@ fun CheckoutScreen(
     var selectedPaymentType by remember { mutableStateOf(PaymentType.TELEBIRR) }
     var isLoading by remember { mutableStateOf(false) }
 
+    val snacksSubtotalEtb = selectedSnacks.entries.sumOf { (id, qty) ->
+        val snack = MockDataRepository.sampleSnacks.firstOrNull { it.id == id }
+        (snack?.priceEtb ?: 0.0) * qty
+    }
     val serviceFeeEtb = 20.0
-    val totalEtb = subtotalEtb + serviceFeeEtb
+    val totalEtb = ticketsSubtotalEtb + snacksSubtotalEtb + serviceFeeEtb
     val seatsSummary = selectedSeats.joinToString(", ") { it.id }
 
+    val snacksSummaryStr = if (selectedSnacks.isEmpty()) null else selectedSnacks.entries.mapNotNull { (id, qty) ->
+        val snack = MockDataRepository.sampleSnacks.firstOrNull { it.id == id }
+        if (snack != null && qty > 0) "${qty}x ${snack.name}" else null
+    }.joinToString(", ")
 
+    fun processPayment() {
+        isLoading = true
+        coroutineScope.launch {
+            delay(1500)
+            isLoading = false
+            val bookingRef = "CTX-${(10000..99999).random()}"
+            val ticket = Ticket(
+                id = "tkt_${(100..999).random()}",
+                bookingReference = bookingRef,
+                movieTitle = movie.title,
+                cinemaName = "${cinema.name} — ${showtime.hallName}",
+                date = showtime.date,
+                time = showtime.time,
+                seatsSummary = "Seats: $seatsSummary",
+                snacksSummary = snacksSummaryStr,
+                totalPriceEtb = totalEtb,
+                qrCodeData = "CINETIX-$bookingRef-${cinema.locationName}-$seatsSummary"
+            )
+            onPaymentSuccess(ticket)
+        }
+    }
 
     Column(
         modifier = modifier
@@ -139,6 +170,14 @@ fun CheckoutScreen(
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface
             )
+
+            if (!snacksSummaryStr.isNullOrBlank()) {
+                Text(
+                    text = "🍿 Snacks: $snacksSummaryStr",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = extendedColors.goldPrimary
+                )
+            }
         }
 
         // Payment Method Selector
@@ -196,7 +235,10 @@ fun CheckoutScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            PriceRow(label = "Tickets Subtotal", amountEtb = subtotalEtb)
+            PriceRow(label = "Tickets Subtotal", amountEtb = ticketsSubtotalEtb)
+            if (snacksSubtotalEtb > 0) {
+                PriceRow(label = "Snacks & Drinks Subtotal", amountEtb = snacksSubtotalEtb)
+            }
             PriceRow(label = "Service & Booking Fee", amountEtb = serviceFeeEtb)
             Box(
                 modifier = Modifier

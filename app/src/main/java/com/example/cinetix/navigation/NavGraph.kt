@@ -93,6 +93,7 @@ fun CineTixNavGraph(
     var selectedCinema by remember { mutableStateOf<Cinema?>(null) }
     var selectedShowtime by remember { mutableStateOf<Showtime?>(null) }
     var selectedSeats by remember { mutableStateOf<List<SeatItem>>(emptyList()) }
+    var selectedSnacks by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var bookingSubtotalEtb by remember { mutableStateOf(0.0) }
     var activeChapaUrl by remember { mutableStateOf("") }
 
@@ -264,8 +265,9 @@ fun CineTixNavGraph(
                     movie = selectedMovie!!,
                     cinema = selectedCinema!!,
                     showtime = selectedShowtime!!,
-                    onProceedToCheckout = { seats, subtotal ->
+                    onProceedToCheckout = { seats, snacksMap, subtotal ->
                         selectedSeats = seats
+                        selectedSnacks = snacksMap
                         bookingSubtotalEtb = subtotal
                         navController.navigate(NavRoutes.CHECKOUT)
                     },
@@ -281,61 +283,12 @@ fun CineTixNavGraph(
                     cinema = selectedCinema!!,
                     showtime = selectedShowtime!!,
                     selectedSeats = selectedSeats,
-                    subtotalEtb = bookingSubtotalEtb,
-                    onInitiatePayment = { totalAmount, paymentType ->
-                        val txRef = "CTX-${(10000..99999).random()}"
-                        val userEmail = currentUser?.phoneOrEmail ?: "customer@cinetix.app"
-                        val userName = currentUser?.fullName ?: "Customer"
-
-                        coroutineScope.launch {
-                            val result = paymentRepository.initializeChapaPayment(
-                                amountEtb = totalAmount,
-                                email = userEmail,
-                                fullName = userName,
-                                txRef = txRef
-                            )
-                            result.fold(
-                                onSuccess = { checkoutUrl ->
-                                    activeChapaUrl = checkoutUrl
-                                    navController.navigate(NavRoutes.CHAPA_PAYMENT)
-                                },
-                                onFailure = {
-                                    activeChapaUrl = ""
-                                    navController.navigate(NavRoutes.CHAPA_PAYMENT)
-                                }
-                            )
-                        }
-                    },
-                    onBackClick = { navController.popBackStack() }
-                )
-            }
-        }
-
-        composable(NavRoutes.CHAPA_PAYMENT) {
-            if (selectedMovie != null && selectedCinema != null && selectedShowtime != null) {
-                ChapaPaymentScreen(
-                    checkoutUrl = activeChapaUrl,
-                    onPaymentSuccess = {
-                        val txRef = "CTX-${(10000..99999).random()}"
-                        val seatsSummary = selectedSeats.joinToString(", ") { it.id }
-                        val totalEtb = bookingSubtotalEtb + 20.0
-
-                        coroutineScope.launch {
-                            val ticketResult = paymentRepository.createAndSaveTicket(
-                                txRef = txRef,
-                                movieTitle = selectedMovie!!.title,
-                                cinemaName = "${selectedCinema!!.name} — ${selectedShowtime!!.hallName}",
-                                showtimeDate = selectedShowtime!!.date,
-                                showtimeTime = selectedShowtime!!.time,
-                                seatsSummary = "Seats: $seatsSummary",
-                                totalPriceEtb = totalEtb
-                            )
-                            ticketResult.onSuccess { newTicket ->
-                                userTickets.value = (listOf(newTicket) + userTickets.value).toMutableList()
-                                navController.navigate(NavRoutes.TICKETS) {
-                                    popUpTo(NavRoutes.HOME) { inclusive = false }
-                                }
-                            }
+                    selectedSnacks = selectedSnacks,
+                    ticketsSubtotalEtb = bookingSubtotalEtb,
+                    onPaymentSuccess = { newTicket ->
+                        userTickets.value = (listOf(newTicket) + userTickets.value).toMutableList()
+                        navController.navigate(NavRoutes.TICKETS) {
+                            popUpTo(NavRoutes.HOME) { inclusive = false }
                         }
                     },
                     onBackClick = { navController.popBackStack() }

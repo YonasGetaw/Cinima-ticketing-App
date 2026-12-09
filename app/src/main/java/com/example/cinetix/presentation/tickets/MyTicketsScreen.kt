@@ -26,76 +26,25 @@ import com.example.cinetix.data.repository.MockDataRepository
 import com.example.cinetix.domain.model.Ticket
 
 @Composable
-fun MyTicketsScreen(
-    tickets: List<Ticket> = MockDataRepository.sampleTickets,
-    modifier: Modifier = Modifier
-) {
+fun MyTicketsScreen(tickets: List<Ticket> = MockDataRepository.sampleTickets, modifier: Modifier = Modifier) {
     val extendedColors = MaterialTheme.extendedColors
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "My Digital Tickets",
-                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onBackground
-            )
-
-            Text(
-                text = "${tickets.size} Active",
-                style = MaterialTheme.typography.labelMedium,
-                color = extendedColors.goldPrimary
-            )
+    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(text = "My Digital Tickets", style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onBackground)
+            Text(text = "${tickets.size} Active", style = MaterialTheme.typography.labelMedium, color = extendedColors.goldPrimary)
         }
-
         if (tickets.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ConfirmationNumber,
-                        contentDescription = null,
-                        tint = extendedColors.onSurfaceMuted,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                    Text(
-                        text = "No Active Tickets Found",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Book your favorite movie to get instant digital QR tickets.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = extendedColors.onSurfaceMuted
-                    )
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(imageVector = Icons.Default.ConfirmationNumber, contentDescription = null, tint = extendedColors.onSurfaceMuted, modifier = Modifier.padding(16.dp))
+                    Text(text = "No Active Tickets Found", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                    Text(text = "Book your favorite movie to get instant digital QR tickets.", style = MaterialTheme.typography.bodySmall, color = extendedColors.onSurfaceMuted)
                 }
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(tickets) { ticket ->
-                    TicketCard(
-                        movieTitle = ticket.movieTitle,
-                        cinemaName = ticket.cinemaName,
-                        date = ticket.date,
-                        showtime = ticket.time,
-                        seats = ticket.seatsSummary,
-                        bookingRef = ticket.bookingReference,
-                        totalPriceEtb = ticket.totalPriceEtb
-                    )
+                    TicketCard(movieTitle = ticket.movieTitle, cinemaName = ticket.cinemaName, date = ticket.date, showtime = ticket.time, seats = ticket.seatsSummary, bookingRef = ticket.bookingReference, totalPriceEtb = ticket.totalPriceEtb, snacksSummary = ticket.snacksSummary)
                 }
             }
         }

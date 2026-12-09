@@ -7,7 +7,7 @@ data class Movie(
     val title: String,
     val titleAmharic: String? = null,
     val genre: String,
-    val category: String, // "Ethiopian", "Hollywood", "Bollywood", "Action", "Drama", "Comedy", "Romance"
+    val category: String,
     val rating: Double,
     val durationMinutes: Int,
     val releaseYear: Int,
@@ -41,19 +41,19 @@ data class PopularCinema(
 data class Cinema(
     val id: String,
     val name: String,
-    val locationName: String, // "Bole", "Kazanchis", "Piassa"
+    val locationName: String,
     val address: String,
-    val hallTypes: List<String> // "VIP 3D", "IMAX 2D", "Standard"
+    val hallTypes: List<String>
 )
 
 data class Showtime(
     val id: String,
     val movieId: String,
     val cinemaId: String,
-    val date: String, // "2026-03-30"
-    val time: String, // "14:30", "17:00", "20:00"
+    val date: String,
+    val time: String,
     val hallName: String,
-    val format: String, // "2D", "3D", "IMAX"
+    val format: String,
     val ticketPriceEtb: Double
 )
 
@@ -83,6 +83,7 @@ data class Ticket(
     val date: String,
     val time: String,
     val seatsSummary: String,
+    val snacksSummary: String? = null,
     val totalPriceEtb: Double,
     val qrCodeData: String,
     val isValid: Boolean = true
@@ -91,7 +92,7 @@ data class Ticket(
 data class Snack(
     val id: String,
     val name: String,
-    val category: String, // "Popcorn", "Beverages", "Combos", "Sweets"
+    val category: String,
     val priceEtb: Double,
     val imageUrl: String,
     val description: String
