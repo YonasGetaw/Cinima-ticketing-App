@@ -65,8 +65,6 @@ fun CheckoutScreen(
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
-    val coroutineScope = rememberCoroutineScope()
-
     var selectedPaymentType by remember { mutableStateOf(PaymentType.TELEBIRR) }
     var isLoading by remember { mutableStateOf(false) }
 
@@ -256,8 +254,10 @@ fun CheckoutScreen(
         }
 
         PrimaryButton(
-            text = "Pay ${totalEtb.toInt()} ETB with ${selectedPaymentType.name.replace("_", " ")}",
-            onClick = { processPayment() },
+            text = "Pay ${totalEtb.toInt()} ETB via Chapa (${selectedPaymentType.name.replace("_", " ")})",
+            onClick = {
+                onInitiatePayment(totalEtb, selectedPaymentType)
+            },
             isLoading = isLoading
         )
     }
