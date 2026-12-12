@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# android / gradle
+*.iml
+.gradle
+/local.properties
+/.idea/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+/.kotlin/

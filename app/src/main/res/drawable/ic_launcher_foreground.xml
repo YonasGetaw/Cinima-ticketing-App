@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- CineTix Gold Ticket Body #E5A000 -->
+    <path
+        android:fillColor="#E5A000"
+        android:pathData="M28,34 h52 v14 a6,6 0 0,0 0,12 v14 h-52 v-14 a6,6 0 0,0 0,-12 z" />
+
+    <!-- Clapperboard Top Bar -->
+    <path
+        android:fillColor="#F5C451"
+        android:pathData="M24,24 l60,-12 l3,12 l-60,12 z" />
+
+    <!-- Clapperboard Strips -->
+    <path
+        android:strokeColor="#09090B"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M36,21.5 L42,33.5 M54,18 L60,30 M72,14.5 L78,26.5" />
+
+    <!-- Inner Play Symbol -->
+    <path
+        android:fillColor="#09090B"
+        android:pathData="M48,45 L48,63 L64,54 Z" />
+
+</vector>
