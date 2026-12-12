@@ -38,7 +38,7 @@ export function HighlightText({
           <mark
             key={index}
             className={cn(
-              "bg-amber-400/30 px-0.5 font-semibold text-amber-950 transition-colors duration-150 dark:bg-amber-400/25 dark:text-amber-200",
+              "bg-primary/20 px-0.5 font-semibold text-[crimson] transition-colors duration-150 dark:bg-primary/25 dark:text-[#ff4d6a]",
               highlightClassName
             )}
           >

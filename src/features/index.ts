@@ -1,0 +1,15 @@
+export * as auth from "./auth";
+export * as dashboard from "./dashboard";
+export * as movies from "./movies";
+export * as cinemas from "./cinemas";
+export * as hallsSeats from "./halls-seats";
+export * as showtimes from "./showtimes";
+export * as bookings from "./bookings";
+export * as customers from "./customers";
+export * as staffRoles from "./staff-roles";
+export * as payments from "./payments";
+export * as snacks from "./snacks";
+export * as snackOrders from "./snack-orders";
+export * as reports from "./reports";
+export * as notifications from "./notifications";
+export * as settings from "./settings";
