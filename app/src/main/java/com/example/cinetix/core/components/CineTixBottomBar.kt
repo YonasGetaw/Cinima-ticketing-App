@@ -31,17 +31,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.navigationBarsPadding
 import com.example.cinetix.core.theme.extendedColors
+import com.example.cinetix.core.theme.l10n
 
 enum class BottomNavDestination(
-    val title: String,
+    val l10nKey: String,
     val icon: ImageVector,
     val route: String
 ) {
-    HOME("Home", Icons.Default.Home, "home"),
-    BOOKINGS("Bookings", Icons.Default.ConfirmationNumber, "bookings"),
-    TICKETS("Tickets", Icons.Default.QrCode, "tickets"),
-    SNACKS("Snacks", Icons.Default.Fastfood, "snacks"),
-    PROFILE("Profile", Icons.Default.Person, "profile")
+    HOME("nav_home", Icons.Default.Home, "home"),
+    BOOKINGS("nav_bookings", Icons.Default.ConfirmationNumber, "bookings"),
+    TICKETS("nav_tickets", Icons.Default.QrCode, "tickets"),
+    SNACKS("nav_snacks", Icons.Default.Fastfood, "snacks"),
+    PROFILE("nav_profile", Icons.Default.Person, "profile")
 }
 
 @Composable
@@ -68,6 +69,7 @@ fun CineTixBottomBar(
             BottomNavDestination.entries.forEach { destination ->
                 val isSelected = currentRoute == destination.route
                 val contentColor = if (isSelected) extendedColors.goldPrimary else extendedColors.onSurfaceMuted
+                val localizedTitle = l10n(destination.l10nKey)
 
                 Column(
                     modifier = Modifier
@@ -84,14 +86,14 @@ fun CineTixBottomBar(
                     ) {
                         Icon(
                             imageVector = destination.icon,
-                            contentDescription = destination.title,
+                            contentDescription = localizedTitle,
                             tint = contentColor,
                             modifier = Modifier.size(22.dp)
                         )
                     }
 
                     Text(
-                        text = destination.title,
+                        text = localizedTitle,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                         ),
