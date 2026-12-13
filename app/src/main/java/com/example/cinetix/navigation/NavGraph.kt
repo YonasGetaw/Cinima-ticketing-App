@@ -95,8 +95,9 @@ fun CineTixNavGraph(
     var selectedSeats by remember { mutableStateOf<List<SeatItem>>(emptyList()) }
     var bookingSubtotalEtb by remember { mutableStateOf(0.0) }
     var activeChapaUrl by remember { mutableStateOf("") }
+    var activeSnackCartItems by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
 
-    val userTickets = remember { mutableStateOf(MockDataRepository.sampleTickets.toMutableList()) }
+    val userTickets by MockDataRepository.userTickets.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
@@ -208,12 +209,20 @@ fun CineTixNavGraph(
         }
 
         composable(NavRoutes.TICKETS) {
-            MyTicketsScreen(tickets = userTickets.value)
+            MyTicketsScreen(
+                tickets = userTickets,
+                onNavigateHome = {
+                    navController.navigate(NavRoutes.HOME) {
+                        popUpTo(NavRoutes.HOME) { inclusive = true }
+                    }
+                }
+            )
         }
 
         composable(NavRoutes.SNACKS) {
             SnackMenuScreen(
                 onNavigateCart = { cartMap ->
+                    activeSnackCartItems = cartMap
                     navController.navigate(NavRoutes.SNACK_CART)
                 }
             )
@@ -222,7 +231,14 @@ fun CineTixNavGraph(
         composable(NavRoutes.PROFILE) {
             ProfileScreen(
                 currentUser = currentUser,
+                currentTheme = currentTheme,
+                currentLanguage = currentLanguage,
+                onThemeChange = onThemeChange,
+                onLanguageChange = onLanguageChange,
                 onNavigateBookings = { navController.navigate(NavRoutes.BOOKINGS) },
+                onNavigateTickets = { navController.navigate(NavRoutes.TICKETS) },
+                onNavigateSnacks = { navController.navigate(NavRoutes.SNACKS) },
+                onNavigateNotifications = { navController.navigate(NavRoutes.NOTIFICATIONS) },
                 onNavigateSettings = { navController.navigate(NavRoutes.SETTINGS) },
                 onLogout = {
                     authViewModel.logout()
@@ -328,10 +344,11 @@ fun CineTixNavGraph(
                                 showtimeDate = selectedShowtime!!.date,
                                 showtimeTime = selectedShowtime!!.time,
                                 seatsSummary = "Seats: $seatsSummary",
-                                totalPriceEtb = totalEtb
+                                totalPriceEtb = totalEtb,
+                                showtimeId = selectedShowtime?.id
                             )
                             ticketResult.onSuccess { newTicket ->
-                                userTickets.value = (listOf(newTicket) + userTickets.value).toMutableList()
+                                MockDataRepository.addTicket(newTicket)
                                 navController.navigate(NavRoutes.TICKETS) {
                                     popUpTo(NavRoutes.HOME) { inclusive = false }
                                 }
@@ -345,11 +362,14 @@ fun CineTixNavGraph(
 
         composable(NavRoutes.SNACK_CART) {
             SnackCartScreen(
-                initialCartItems = mapOf("s_1" to 1, "s_3" to 2),
-                onOrderPlaced = {
-                    navController.navigate(NavRoutes.HOME) {
-                        popUpTo(NavRoutes.HOME) { inclusive = true }
+                initialCartItems = activeSnackCartItems,
+                onViewTicketsClick = {
+                    navController.navigate(NavRoutes.TICKETS) {
+                        popUpTo(NavRoutes.HOME) { inclusive = false }
                     }
+                },
+                onContinueShoppingClick = {
+                    navController.navigate(NavRoutes.SNACKS)
                 },
                 onBackClick = { navController.popBackStack() }
             )
@@ -367,7 +387,12 @@ fun CineTixNavGraph(
 
         composable(NavRoutes.NOTIFICATIONS) {
             NotificationsScreen(
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                onNotificationClick = { notification ->
+                    navController.navigate(NavRoutes.HOME) {
+                        popUpTo(NavRoutes.HOME) { inclusive = true }
+                    }
+                }
             )
         }
     }
