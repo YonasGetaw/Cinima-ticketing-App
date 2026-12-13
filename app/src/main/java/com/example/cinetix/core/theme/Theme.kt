@@ -38,6 +38,10 @@ val LocalCineTixExtendedColors = staticCompositionLocalOf {
     )
 }
 
+val LocalAppLanguage = staticCompositionLocalOf {
+    AppLanguage.ENGLISH
+}
+
 private val DarkColorScheme = darkColorScheme(
     primary = DarkPrimary,
     onPrimary = DarkBackground,
@@ -79,6 +83,7 @@ enum class AppLanguage {
 @Composable
 fun CineTixTheme(
     themeMode: AppThemeMode = AppThemeMode.DARK,
+    language: AppLanguage = AppLanguage.ENGLISH,
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -123,7 +128,8 @@ fun CineTixTheme(
     }
 
     CompositionLocalProvider(
-        LocalCineTixExtendedColors provides extendedColors
+        LocalCineTixExtendedColors provides extendedColors,
+        LocalAppLanguage provides language
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
