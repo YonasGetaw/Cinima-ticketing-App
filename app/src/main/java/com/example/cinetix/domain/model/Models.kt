@@ -17,6 +17,7 @@ data class Movie(
     val cast: List<String>,
     val posterUrl: String,
     val backdropUrl: String,
+    val trailerUrl: String? = null,
     val isFeatured: Boolean = false,
     val isFavorite: Boolean = false
 )
@@ -75,23 +76,52 @@ data class Booking(
     val bookingTimestamp: Long
 )
 
+enum class TicketStatus {
+    UPCOMING, USED, CANCELLED
+}
+
 data class Ticket(
     val id: String,
     val bookingReference: String,
     val movieTitle: String,
+    val movieTitleAmharic: String? = null,
     val cinemaName: String,
+    val cinemaLocation: String = "Bole, Addis Ababa",
     val date: String,
     val time: String,
+    val hall: String = "Hall 2 · 2D",
     val seatsSummary: String,
+    val ticketCountText: String = "2 Tickets",
     val totalPriceEtb: Double,
     val qrCodeData: String,
-    val isValid: Boolean = true
-)
+    val posterUrl: String = "",
+    val status: TicketStatus = TicketStatus.UPCOMING,
+    val isValid: Boolean = true,
+    val purchasedSnacks: List<SnackOrderItem> = emptyList()
+) {
+    val fullQrScanPayload: String
+        get() {
+            val titleStr = if (!movieTitleAmharic.isNullOrEmpty()) "$movieTitle ($movieTitleAmharic)" else movieTitle
+            val snacksStr = if (purchasedSnacks.isNotEmpty()) {
+                "\nSnacks: " + purchasedSnacks.joinToString(",") { "${it.quantity}x${it.snack.name}" }
+            } else ""
+            return """
+                CINETIX OFFICIAL TICKET
+                Ref: $bookingReference
+                Movie: $titleStr
+                Cinema: $cinemaName ($cinemaLocation)
+                Showtime: $date @ $time ($hall)
+                Seats: $seatsSummary ($ticketCountText)
+                Total Paid: ${totalPriceEtb.toInt()} ETB$snacksStr
+                Status: ${status.name}
+            """.trimIndent()
+        }
+}
 
 data class Snack(
     val id: String,
     val name: String,
-    val category: String, // "Popcorn", "Beverages", "Combos", "Sweets"
+    val category: String, // "Popcorn", "Drinks", "Combos", "Fast Food", "Ethiopian Snacks"
     val priceEtb: Double,
     val imageUrl: String,
     val description: String
@@ -100,6 +130,21 @@ data class Snack(
 data class SnackOrderItem(
     val snack: Snack,
     val quantity: Int
+)
+
+data class SnackOrder(
+    val id: String,
+    val orderReference: String,
+    val orderNumber: String,
+    val items: List<SnackOrderItem>,
+    val linkedBookingRef: String,
+    val cinemaName: String,
+    val deliveryMethod: String,
+    val subtotalEtb: Double,
+    val feeEtb: Double,
+    val totalEtb: Double,
+    val qrCodeData: String,
+    val timestamp: Long = System.currentTimeMillis()
 )
 
 data class User(
@@ -117,4 +162,15 @@ data class NotificationItem(
     val message: String,
     val timestamp: String,
     val isRead: Boolean = false
+)
+
+data class MovieReview(
+    val id: String,
+    val movieId: String,
+    val userId: String,
+    val userName: String,
+    val bookingReference: String,
+    val rating: Double,
+    val reviewText: String,
+    val createdAt: String = "Just now"
 )
