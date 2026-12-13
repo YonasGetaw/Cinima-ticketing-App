@@ -2,39 +2,19 @@ package com.example.cinetix.data.repository
 
 import android.util.Log
 import com.example.cinetix.BuildConfig
+import com.example.cinetix.data.api.BookingDto
 import com.example.cinetix.data.api.ChapaApiService
 import com.example.cinetix.data.api.ChapaInitRequest
+import com.example.cinetix.data.api.PaymentRecordDto
+import com.example.cinetix.data.api.ShowtimeDto
+import com.example.cinetix.data.api.TicketDto
 import com.example.cinetix.domain.model.Ticket
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.UUID
-
-@Serializable
-private data class TicketDto(
-    @SerialName("id") val id: String,
-    @SerialName("booking_reference") val bookingReference: String,
-    @SerialName("movie_title") val movieTitle: String,
-    @SerialName("cinema_name") val cinemaName: String,
-    @SerialName("date") val date: String,
-    @SerialName("time") val time: String,
-    @SerialName("seats_summary") val seatsSummary: String,
-    @SerialName("total_price_etb") val totalPriceEtb: Double,
-    @SerialName("qr_code_data") val qrCodeData: String
-)
-
-@Serializable
-private data class PaymentRecordDto(
-    @SerialName("booking_reference") val bookingReference: String,
-    @SerialName("chapa_tx_ref") val chapaTxRef: String,
-    @SerialName("amount_etb") val amountEtb: Double,
-    @SerialName("currency") val currency: String = "ETB",
-    @SerialName("payment_method") val paymentMethod: String = "CHAPA",
-    @SerialName("status") val status: String = "SUCCESS"
-)
 
 class PaymentRepositoryImpl(
     private val supabaseClient: SupabaseClient
@@ -97,10 +77,42 @@ class PaymentRepositoryImpl(
         showtimeDate: String,
         showtimeTime: String,
         seatsSummary: String,
-        totalPriceEtb: Double
+        totalPriceEtb: Double,
+        showtimeId: String?
     ): Result<Ticket> {
         val ticketId = "tkt_" + UUID.randomUUID().toString().take(8)
-        val qrCodeData = "CINETIX-TICKET-$txRef-$cinemaName-$seatsSummary"
+        val bookingId = "bkg_" + UUID.randomUUID().toString().take(8)
+        val seatsCount = seatsSummary.replace("Seats: ", "").split(",").size
+        val countText = if (seatsCount > 1) "$seatsCount Tickets" else "1 Ticket"
+
+        val authUser = supabaseClient.auth.currentUserOrNull()
+        val userId = authUser?.id
+
+        // Fetch a valid showtime ID from Supabase if showtimeId is null or blank
+        val validShowtimeId = if (!showtimeId.isNullOrBlank()) {
+            showtimeId
+        } else {
+            try {
+                val showtimeDtos = supabaseClient.from("showtimes").select().decodeList<ShowtimeDto>()
+                showtimeDtos.firstOrNull()?.id ?: "st_01"
+            } catch (_: Exception) {
+                "st_01"
+            }
+        }
+
+        val qrCodeData = """
+            🎟 CINETIX OFFICIAL MOVIE TICKET 🎟
+            -----------------------------------
+            Booking Reference : $txRef
+            Movie Title       : $movieTitle
+            Cinema & Location : $cinemaName
+            Showtime & Date   : $showtimeDate @ $showtimeTime
+            Seats Reserved    : $seatsSummary ($countText)
+            Total Paid Amount : ${totalPriceEtb.toInt()} ETB
+            Ticket Status     : CONFIRMED
+            Verification      : VALID & CONFIRMED
+            -----------------------------------
+        """.trimIndent()
 
         val ticket = Ticket(
             id = ticketId,
@@ -109,44 +121,80 @@ class PaymentRepositoryImpl(
             cinemaName = cinemaName,
             date = showtimeDate,
             time = showtimeTime,
-            seatsSummary = seatsSummary,
+            seatsSummary = seatsSummary.replace("Seats: ", ""),
+            ticketCountText = countText,
             totalPriceEtb = totalPriceEtb,
             qrCodeData = qrCodeData
         )
 
-        // Sync ticket to Supabase tickets table
+        // 1. Insert into Supabase 'bookings' table for Admin Visibility
         try {
-            supabaseClient.from("tickets").upsert(
-                TicketDto(
-                    id = ticket.id,
-                    bookingReference = ticket.bookingReference,
-                    movieTitle = ticket.movieTitle,
-                    cinemaName = ticket.cinemaName,
-                    date = ticket.date,
-                    time = ticket.time,
-                    seatsSummary = ticket.seatsSummary,
-                    totalPriceEtb = ticket.totalPriceEtb,
-                    qrCodeData = ticket.qrCodeData
-                )
+            val bookingDto = BookingDto(
+                id = bookingId,
+                bookingReference = txRef,
+                userId = userId,
+                showtimeId = validShowtimeId,
+                seatsSummary = ticket.seatsSummary,
+                totalPriceEtb = totalPriceEtb,
+                paymentStatus = "CONFIRMED",
+                paymentType = "CHAPA"
             )
+            supabaseClient.from("bookings").insert(bookingDto)
+            Log.d("PaymentRepository", "Booking successfully inserted into Supabase: $txRef")
         } catch (e: Exception) {
-            Log.e("PaymentRepository", "Supabase tickets table sync error: ${e.message}", e)
+            Log.e("PaymentRepository", "Error inserting booking into Supabase: ${e.message}", e)
+            // Fallback retry without userId if foreign key failed
+            try {
+                val fallbackBookingDto = BookingDto(
+                    id = bookingId,
+                    bookingReference = txRef,
+                    userId = null,
+                    showtimeId = validShowtimeId,
+                    seatsSummary = ticket.seatsSummary,
+                    totalPriceEtb = totalPriceEtb,
+                    paymentStatus = "CONFIRMED",
+                    paymentType = "CHAPA"
+                )
+                supabaseClient.from("bookings").insert(fallbackBookingDto)
+            } catch (e2: Exception) {
+                Log.e("PaymentRepository", "Fallback booking insert notice: ${e2.message}")
+            }
         }
 
-        // Sync payment record to Supabase payments table
+        // 2. Insert into Supabase 'tickets' table
         try {
-            supabaseClient.from("payments").upsert(
-                PaymentRecordDto(
-                    bookingReference = txRef,
-                    chapaTxRef = txRef,
-                    amountEtb = totalPriceEtb,
-                    currency = "ETB",
-                    paymentMethod = "CHAPA",
-                    status = "SUCCESS"
-                )
+            val ticketDto = TicketDto(
+                id = ticket.id,
+                bookingReference = ticket.bookingReference,
+                movieTitle = ticket.movieTitle,
+                cinemaName = ticket.cinemaName,
+                date = ticket.date,
+                time = ticket.time,
+                seatsSummary = ticket.seatsSummary,
+                totalPriceEtb = ticket.totalPriceEtb,
+                qrCodeData = ticket.qrCodeData,
+                isValid = true
             )
+            supabaseClient.from("tickets").insert(ticketDto)
+            Log.d("PaymentRepository", "Ticket successfully inserted into Supabase: ${ticket.id}")
         } catch (e: Exception) {
-            Log.e("PaymentRepository", "Supabase payments table sync notice: ${e.message}")
+            Log.e("PaymentRepository", "Error inserting ticket into Supabase: ${e.message}", e)
+        }
+
+        // 3. Insert into Supabase 'payments' table
+        try {
+            val paymentDto = PaymentRecordDto(
+                bookingReference = txRef,
+                chapaTxRef = txRef,
+                amountEtb = totalPriceEtb,
+                currency = "ETB",
+                paymentMethod = "CHAPA",
+                status = "SUCCESS"
+            )
+            supabaseClient.from("payments").insert(paymentDto)
+            Log.d("PaymentRepository", "Payment record successfully inserted into Supabase: $txRef")
+        } catch (e: Exception) {
+            Log.e("PaymentRepository", "Error inserting payment record into Supabase: ${e.message}", e)
         }
 
         return Result.success(ticket)
