@@ -23,7 +23,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -31,8 +35,11 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,29 +56,45 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.cinetix.core.components.PrimaryButton
+import com.example.cinetix.core.components.YouTubeTrailerDialog
 import com.example.cinetix.core.theme.extendedColors
+import com.example.cinetix.core.theme.l10n
 import com.example.cinetix.data.repository.MockDataRepository
 import com.example.cinetix.domain.model.ComingSoonMovie
 import com.example.cinetix.domain.model.Movie
 import com.example.cinetix.domain.model.PopularCinema
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import java.util.Locale
 
 @Composable
 fun HomeScreen(
     onMovieClick: (Movie) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory())
 ) {
     val extendedColors = MaterialTheme.extendedColors
+
+    val liveMovies by viewModel.movies.collectAsStateWithLifecycle()
+    val liveHeroSlides by viewModel.heroSlides.collectAsStateWithLifecycle()
+    val liveComingSoon by viewModel.comingSoonMovies.collectAsStateWithLifecycle()
+    val liveCinemas by viewModel.popularCinemas.collectAsStateWithLifecycle()
+
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
     var currentHeroIndex by remember { mutableIntStateOf(0) }
+    var seeAllCategoryTitle by remember { mutableStateOf<String?>(null) }
+    var showTrailerMovie by remember { mutableStateOf<Movie?>(null) }
 
     val categories = listOf("All", "Ethiopian Movies", "Hollywood", "Bollywood", "Action", "Drama", "Comedy")
 
-    val movies = remember(searchQuery, selectedCategory) {
-        MockDataRepository.sampleMovies.filter { movie ->
+    val movies = remember(liveMovies, searchQuery, selectedCategory) {
+        liveMovies.filter { movie ->
             val matchesCategory = when (selectedCategory) {
                 "All" -> true
                 "Ethiopian Movies" -> movie.category == "Ethiopian Movies" || movie.category == "Ethiopian"
@@ -83,8 +106,16 @@ fun HomeScreen(
         }
     }
 
-    val heroSlides = MockDataRepository.heroSlides
-    val currentHero = heroSlides[currentHeroIndex % heroSlides.size]
+    val heroSlides = if (liveHeroSlides.isNotEmpty()) liveHeroSlides else liveMovies.take(3)
+    val currentHero = heroSlides.getOrNull(currentHeroIndex % heroSlides.size) ?: MockDataRepository.heroSlides[0]
+
+    // Automatic 3-Second Auto-Scroll for Featured Hero Carousel
+    LaunchedEffect(heroSlides) {
+        while (isActive && heroSlides.isNotEmpty()) {
+            delay(3000L)
+            currentHeroIndex = (currentHeroIndex + 1) % heroSlides.size
+        }
+    }
 
     Column(
         modifier = modifier
@@ -155,7 +186,7 @@ fun HomeScreen(
                             }
 
                             Text(
-                                text = "${currentHero.genre} · ${currentHero.durationMinutes / 60}h ${currentHero.durationMinutes % 60}m · ★ ${currentHero.rating}",
+                                text = "${currentHero.genre} · ${currentHero.language} · ★ ${currentHero.rating}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Color.White.copy(alpha = 0.85f)
                             )
@@ -186,7 +217,7 @@ fun HomeScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "Book Tickets",
+                                    text = l10n("book_tickets"),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
@@ -198,7 +229,7 @@ fun HomeScreen(
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(Color.White.copy(alpha = 0.15f))
                                     .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                                    .clickable { onMovieClick(currentHero) }
+                                    .clickable { showTrailerMovie = currentHero }
                                     .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -210,7 +241,7 @@ fun HomeScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = "Watch Trailer",
+                                    text = l10n("watch_trailer"),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = Color.White
                                 )
@@ -278,7 +309,7 @@ fun HomeScreen(
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (searchQuery.isEmpty()) {
                                 Text(
-                                    text = "Search movies, cinemas...",
+                                    text = l10n("search_placeholder"),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = extendedColors.onSurfaceMuted
                                 )
@@ -340,7 +371,7 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Now Showing",
+                    text = l10n("now_showing"),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -348,7 +379,8 @@ fun HomeScreen(
                 Text(
                     text = "See All",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = extendedColors.goldPrimary
+                    color = extendedColors.goldPrimary,
+                    modifier = Modifier.clickable { seeAllCategoryTitle = "Now Showing" }
                 )
             }
 
@@ -376,7 +408,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Coming Soon",
+                        text = l10n("coming_soon"),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onBackground
                     )
@@ -384,7 +416,8 @@ fun HomeScreen(
                     Text(
                         text = "See All",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = extendedColors.goldPrimary
+                        color = extendedColors.goldPrimary,
+                        modifier = Modifier.clickable { seeAllCategoryTitle = "Coming Soon" }
                     )
                 }
 
@@ -392,7 +425,7 @@ fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(MockDataRepository.comingSoonMovies) { item ->
+                    items(if (liveComingSoon.isNotEmpty()) liveComingSoon else MockDataRepository.comingSoonMovies) { item ->
                         ComingSoonCard(item = item)
                     }
                 }
@@ -410,15 +443,16 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Popular Cinemas",
+                        text = l10n("popular_cinemas"),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onBackground
                     )
 
                     Text(
-                        text = "Addis Ababa",
+                        text = "See All",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = extendedColors.goldPrimary
+                        color = extendedColors.goldPrimary,
+                        modifier = Modifier.clickable { seeAllCategoryTitle = "Popular Cinemas" }
                     )
                 }
 
@@ -426,12 +460,35 @@ fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(MockDataRepository.popularCinemas) { cinema ->
+                    items(if (liveCinemas.isNotEmpty()) liveCinemas else MockDataRepository.popularCinemas) { cinema ->
                         PopularCinemaCard(cinema = cinema)
                     }
                 }
             }
         }
+    }
+
+    // See All Dialog / Modal Overlay
+    seeAllCategoryTitle?.let { title ->
+        SeeAllMoviesDialog(
+            title = title,
+            liveMovies = liveMovies,
+            liveComingSoon = if (liveComingSoon.isNotEmpty()) liveComingSoon else MockDataRepository.comingSoonMovies,
+            liveCinemas = if (liveCinemas.isNotEmpty()) liveCinemas else MockDataRepository.popularCinemas,
+            onDismiss = { seeAllCategoryTitle = null },
+            onMovieClick = { movie ->
+                seeAllCategoryTitle = null
+                onMovieClick(movie)
+            }
+        )
+    }
+
+    // Trailer Video Dialog
+    showTrailerMovie?.let { movie ->
+        YouTubeTrailerDialog(
+            movie = movie,
+            onDismiss = { showTrailerMovie = null }
+        )
     }
 }
 
@@ -504,7 +561,7 @@ private fun NowShowingMovieCard(
             )
 
             Text(
-                text = "${movie.genre} · ${movie.durationMinutes / 60}h ${movie.durationMinutes % 60}m",
+                text = "${movie.genre} · ${movie.language}",
                 style = MaterialTheme.typography.bodySmall,
                 color = extendedColors.onSurfaceMuted,
                 maxLines = 1,
@@ -646,6 +703,138 @@ private fun PopularCinemaCard(cinema: PopularCinema) {
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeeAllMoviesDialog(
+    title: String,
+    liveMovies: List<Movie>,
+    liveComingSoon: List<ComingSoonMovie>,
+    liveCinemas: List<PopularCinema>,
+    onDismiss: () -> Unit,
+    onMovieClick: (Movie) -> Unit
+) {
+    val extendedColors = MaterialTheme.extendedColors
+    var filterQuery by remember { mutableStateOf("") }
+
+    val filteredMovies = remember(liveMovies, filterQuery) {
+        liveMovies.filter {
+            filterQuery.isBlank() ||
+                    it.title.contains(filterQuery, ignoreCase = true) ||
+                    (it.titleAmharic?.contains(filterQuery, ignoreCase = true) == true) ||
+                    it.genre.contains(filterQuery, ignoreCase = true)
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.96f)
+                .height(620.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, extendedColors.border, RoundedCornerShape(20.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "$title (${if (title == "Popular Cinemas") liveCinemas.size else if (title == "Coming Soon") liveComingSoon.size else filteredMovies.size})",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            // Search Bar inside See All
+            OutlinedTextField(
+                value = filterQuery,
+                onValueChange = { filterQuery = it },
+                placeholder = {
+                    Text(
+                        text = "Filter $title...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = extendedColors.onSurfaceMuted
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = extendedColors.goldPrimary
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = extendedColors.goldPrimary,
+                    unfocusedBorderColor = extendedColors.border
+                )
+            )
+
+            // Content Grid
+            when (title) {
+                "Popular Cinemas" -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(1),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(liveCinemas) { cinema ->
+                            PopularCinemaCard(cinema = cinema)
+                        }
+                    }
+                }
+                "Coming Soon" -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(liveComingSoon) { item ->
+                            ComingSoonCard(item = item)
+                        }
+                    }
+                }
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(filteredMovies) { movie ->
+                            NowShowingMovieCard(
+                                movie = movie,
+                                onBookClick = { onMovieClick(movie) }
+                            )
+                        }
                     }
                 }
             }
