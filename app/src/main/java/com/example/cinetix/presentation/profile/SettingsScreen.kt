@@ -6,25 +6,38 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Policy
+import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SupportAgent
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -36,12 +49,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.theme.AppLanguage
 import com.example.cinetix.core.theme.AppThemeMode
 import com.example.cinetix.core.theme.extendedColors
+import com.example.cinetix.core.theme.l10n
 
 @Composable
 fun SettingsScreen(
@@ -53,233 +68,429 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
-
-    var pushNotifications by remember { mutableStateOf(true) }
-    var promoAlerts by remember { mutableStateOf(true) }
+    var notificationsEnabled by remember { mutableStateOf(true) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
+        // Header
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CineTixIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                onClick = onBackClick,
-                contentDescription = "Back"
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, extendedColors.border, CircleShape)
+                    .clickable(onClick = onBackClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
 
             Text(
-                text = "Settings & Preferences",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                text = l10n("settings"),
+                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onBackground
             )
-
-            Spacer(modifier = Modifier.size(40.dp))
         }
 
-        // Theme Selection Card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, extendedColors.border, RoundedCornerShape(16.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "App Theme",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
+        // 1. Preferences Section
+        SectionWrapper(title = l10n("preferences")) {
+            // Theme Row
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = null,
+                        tint = extendedColors.goldPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = l10n("theme"),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .border(1.dp, extendedColors.border, RoundedCornerShape(10.dp))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    PillSelectorButton(
+                        title = l10n("dark"),
+                        isSelected = currentTheme == AppThemeMode.DARK,
+                        onClick = { onThemeChange(AppThemeMode.DARK) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    PillSelectorButton(
+                        title = l10n("light"),
+                        isSelected = currentTheme == AppThemeMode.LIGHT,
+                        onClick = { onThemeChange(AppThemeMode.LIGHT) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    PillSelectorButton(
+                        title = l10n("system"),
+                        isSelected = currentTheme == AppThemeMode.SYSTEM,
+                        onClick = { onThemeChange(AppThemeMode.SYSTEM) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            DividerLine()
+
+            // Language Row
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Translate,
+                        contentDescription = null,
+                        tint = extendedColors.goldPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = l10n("language"),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PillSelectorButton(
+                        title = l10n("english"),
+                        isSelected = currentLanguage == AppLanguage.ENGLISH,
+                        onClick = { onLanguageChange(AppLanguage.ENGLISH) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    PillSelectorButton(
+                        title = l10n("amharic"),
+                        isSelected = currentLanguage == AppLanguage.AMHARIC,
+                        onClick = { onLanguageChange(AppLanguage.AMHARIC) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            DividerLine()
+
+            // Location Preferences Row
+            SettingsRowItem(
+                icon = Icons.Default.LocationOn,
+                title = l10n("location_prefs"),
+                subtitle = l10n("location_sub"),
+                onClick = {}
             )
 
-            ThemeOptionRow(
-                title = "Dark Theme",
-                isSelected = currentTheme == AppThemeMode.DARK,
-                onSelect = { onThemeChange(AppThemeMode.DARK) }
-            )
+            DividerLine()
 
-            ThemeOptionRow(
-                title = "Light Theme",
-                isSelected = currentTheme == AppThemeMode.LIGHT,
-                onSelect = { onThemeChange(AppThemeMode.LIGHT) }
-            )
-
-            ThemeOptionRow(
-                title = "System Default",
-                isSelected = currentTheme == AppThemeMode.SYSTEM,
-                onSelect = { onThemeChange(AppThemeMode.SYSTEM) }
-            )
-        }
-
-        // Language Selection Card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, extendedColors.border, RoundedCornerShape(16.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "App Language",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            LanguageOptionRow(
-                title = "English",
-                subtitle = "Default",
-                isSelected = currentLanguage == AppLanguage.ENGLISH,
-                onSelect = { onLanguageChange(AppLanguage.ENGLISH) }
-            )
-
-            LanguageOptionRow(
-                title = "Amharic (አማርኛ)",
-                subtitle = "Ethiopia Localized",
-                isSelected = currentLanguage == AppLanguage.AMHARIC,
-                onSelect = { onLanguageChange(AppLanguage.AMHARIC) }
-            )
-        }
-
-        // Notification Settings
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, extendedColors.border, RoundedCornerShape(16.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Notifications",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
+            // Notification Preferences Row with Switch
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Push Notifications for Bookings",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Switch(
-                    checked = pushNotifications,
-                    onCheckedChange = { pushNotifications = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = extendedColors.goldPrimary
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Notifications,
+                        contentDescription = null,
+                        tint = extendedColors.onSurfaceMuted,
+                        modifier = Modifier.size(20.dp)
                     )
-                )
-            }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = l10n("notification_prefs"),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = l10n("notification_sub"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extendedColors.onSurfaceMuted
+                        )
+                    }
+                }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Promotional Alerts & Telebirr Offers",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
                 Switch(
-                    checked = promoAlerts,
-                    onCheckedChange = { promoAlerts = it },
+                    checked = notificationsEnabled,
+                    onCheckedChange = { notificationsEnabled = it },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = extendedColors.goldPrimary
+                        checkedTrackColor = extendedColors.goldPrimary,
+                        uncheckedThumbColor = extendedColors.onSurfaceMuted,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                 )
             }
         }
+
+        // 2. Security Section
+        SectionWrapper(title = l10n("security")) {
+            SettingsRowItem(
+                icon = Icons.Default.Lock,
+                title = l10n("change_password"),
+                onClick = {}
+            )
+
+            DividerLine()
+
+            SettingsRowItem(
+                icon = Icons.Default.Devices,
+                title = l10n("active_sessions"),
+                subtitle = l10n("active_sessions_sub"),
+                onClick = {}
+            )
+
+            DividerLine()
+
+            SettingsRowItem(
+                icon = Icons.Default.Shield,
+                title = l10n("account_privacy"),
+                onClick = {}
+            )
+        }
+
+        // 3. Support Section
+        SectionWrapper(title = l10n("support")) {
+            SettingsRowItem(
+                icon = Icons.AutoMirrored.Filled.Help,
+                title = l10n("help_center"),
+                onClick = {}
+            )
+
+            DividerLine()
+
+            SettingsRowItem(
+                icon = Icons.Default.Quiz,
+                title = l10n("faq"),
+                onClick = {}
+            )
+
+            DividerLine()
+
+            SettingsRowItem(
+                icon = Icons.Default.SupportAgent,
+                title = l10n("contact_support"),
+                subtitle = l10n("contact_sub"),
+                onClick = {}
+            )
+
+            DividerLine()
+
+            SettingsRowItem(
+                icon = Icons.Default.BugReport,
+                title = l10n("report_problem"),
+                onClick = {}
+            )
+        }
+
+        // 4. About Section
+        SectionWrapper(title = l10n("about")) {
+            SettingsRowItem(
+                icon = Icons.Default.Info,
+                title = l10n("about_cinetix"),
+                onClick = {}
+            )
+
+            DividerLine()
+
+            SettingsRowItem(
+                icon = Icons.Default.Description,
+                title = l10n("terms"),
+                onClick = {}
+            )
+
+            DividerLine()
+
+            SettingsRowItem(
+                icon = Icons.Default.Policy,
+                title = l10n("privacy_policy"),
+                onClick = {}
+            )
+
+            DividerLine()
+
+            SettingsRowItem(
+                icon = Icons.Default.Verified,
+                title = l10n("app_version"),
+                trailingBadge = "v2.4.0 (240)",
+                onClick = {}
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
 @Composable
-private fun ThemeOptionRow(
+private fun SectionWrapper(
     title: String,
-    isSelected: Boolean,
-    onSelect: () -> Unit
+    content: @Composable ColumnScope.() -> Unit
 ) {
     val extendedColors = MaterialTheme.extendedColors
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onSelect)
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onBackground
         )
 
-        RadioButton(
-            selected = isSelected,
-            onClick = onSelect,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = extendedColors.goldPrimary,
-                unselectedColor = extendedColors.onSurfaceMuted
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, extendedColors.border, RoundedCornerShape(16.dp)),
+            content = content
         )
     }
 }
 
 @Composable
-private fun LanguageOptionRow(
+private fun SettingsRowItem(
+    icon: ImageVector,
     title: String,
-    subtitle: String,
-    isSelected: Boolean,
-    onSelect: () -> Unit
+    subtitle: String? = null,
+    trailingBadge: String? = null,
+    onClick: () -> Unit
 ) {
     val extendedColors = MaterialTheme.extendedColors
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onSelect)
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = extendedColors.onSurfaceMuted,
+                modifier = Modifier.size(20.dp)
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = extendedColors.onSurfaceMuted
-            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extendedColors.onSurfaceMuted
+                    )
+                }
+            }
         }
 
-        RadioButton(
-            selected = isSelected,
-            onClick = onSelect,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = extendedColors.goldPrimary,
-                unselectedColor = extendedColors.onSurfaceMuted
+        if (!trailingBadge.isNullOrBlank()) {
+            Text(
+                text = trailingBadge,
+                style = MaterialTheme.typography.labelSmall,
+                color = extendedColors.onSurfaceMuted
             )
+        } else {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                contentDescription = null,
+                tint = extendedColors.onSurfaceMuted,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PillSelectorButton(
+    title: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val extendedColors = MaterialTheme.extendedColors
+    val bg = if (isSelected) extendedColors.goldPrimary else MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (isSelected) MaterialTheme.colorScheme.onPrimary else extendedColors.onSurfaceMuted
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+            ),
+            color = fg,
+            maxLines = 1
         )
     }
+}
+
+@Composable
+private fun DividerLine() {
+    val extendedColors = MaterialTheme.extendedColors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(extendedColors.border)
+    )
 }
