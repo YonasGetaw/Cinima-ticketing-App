@@ -44,6 +44,8 @@ import com.example.cinetix.domain.model.Cinema
 import com.example.cinetix.domain.model.Movie
 import com.example.cinetix.domain.model.Showtime
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 @Composable
 fun CinemaSelectionScreen(
     movie: Movie,
@@ -52,8 +54,11 @@ fun CinemaSelectionScreen(
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
+    val liveCinemas by MockDataRepository.cinemasFlow.collectAsStateWithLifecycle()
+    val liveShowtimes by MockDataRepository.showtimesFlow.collectAsStateWithLifecycle()
+
     var selectedDate by remember { mutableStateOf("Today") }
-    var selectedCinema by remember { mutableStateOf<Cinema?>(MockDataRepository.sampleCinemas.first()) }
+    var selectedCinema by remember { mutableStateOf<Cinema?>(liveCinemas.firstOrNull() ?: MockDataRepository.sampleCinemas.first()) }
     var selectedShowtime by remember { mutableStateOf<Showtime?>(null) }
 
     val dates = listOf("Today", "Tomorrow", "Wed, Mar 31", "Thu, Apr 01")
@@ -126,7 +131,8 @@ fun CinemaSelectionScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
 
-            MockDataRepository.sampleCinemas.forEach { cinema ->
+            val displayCinemas = if (liveCinemas.isNotEmpty()) liveCinemas else MockDataRepository.sampleCinemas
+            displayCinemas.forEach { cinema ->
                 val isSelected = selectedCinema?.id == cinema.id
 
                 Column(
@@ -181,9 +187,10 @@ fun CinemaSelectionScreen(
                             color = extendedColors.goldPrimary
                         )
 
-                        val cinemaShowtimes = remember(cinema.id, movie.id) {
-                            val filtered = MockDataRepository.sampleShowtimes.filter { it.cinemaId == cinema.id && it.movieId == movie.id }
-                            if (filtered.isNotEmpty()) filtered else MockDataRepository.sampleShowtimes.filter { it.cinemaId == cinema.id }
+                        val allShowtimesSource = if (liveShowtimes.isNotEmpty()) liveShowtimes else MockDataRepository.sampleShowtimes
+                        val cinemaShowtimes = remember(cinema.id, movie.id, allShowtimesSource) {
+                            val filtered = allShowtimesSource.filter { it.cinemaId == cinema.id && it.movieId == movie.id }
+                            if (filtered.isNotEmpty()) filtered else allShowtimesSource.filter { it.cinemaId == cinema.id }
                         }
 
                         LazyRow(
