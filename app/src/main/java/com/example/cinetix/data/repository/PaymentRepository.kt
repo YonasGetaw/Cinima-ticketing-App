@@ -17,6 +17,7 @@ interface PaymentRepository {
         showtimeDate: String,
         showtimeTime: String,
         seatsSummary: String,
-        totalPriceEtb: Double
+        totalPriceEtb: Double,
+        showtimeId: String? = null
     ): Result<Ticket>
 }
