@@ -2,6 +2,7 @@ package com.example.cinetix.presentation.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,22 +21,32 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.data.repository.MockDataRepository
+import com.example.cinetix.domain.model.NotificationItem
 
 @Composable
 fun NotificationsScreen(
     onBackClick: () -> Unit,
+    onNotificationClick: ((NotificationItem) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
-    val notifications = MockDataRepository.sampleNotifications
+    val liveNotifications by MockDataRepository.notificationsFlow.collectAsStateWithLifecycle()
+    val notifications = liveNotifications
+
+    LaunchedEffect(Unit) {
+        MockDataRepository.markAllNotificationsAsRead()
+    }
 
     Column(
         modifier = modifier
@@ -72,6 +83,7 @@ fun NotificationsScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .border(1.dp, extendedColors.border, RoundedCornerShape(14.dp))
+                        .clickable { onNotificationClick?.invoke(item) }
                         .padding(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.Top
