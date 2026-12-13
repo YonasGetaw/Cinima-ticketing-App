@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ fun CineTixTopBar(
     modifier: Modifier = Modifier,
     showBackButton: Boolean = false,
     onBackClick: (() -> Unit)? = null,
+    onProfileClick: (() -> Unit)? = null,
     onLocationClick: (() -> Unit)? = null,
     onNotificationClick: (() -> Unit)? = null,
     selectedLocation: String = "Addis Ababa, Ethiopia",
@@ -102,6 +104,15 @@ fun CineTixTopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Profile Icon
+            if (onProfileClick != null) {
+                CineTixIconButton(
+                    icon = Icons.Default.Person,
+                    onClick = onProfileClick,
+                    contentDescription = "Profile"
+                )
+            }
+
             // Notifications Icon
             if (onNotificationClick != null) {
                 CineTixIconButton(
