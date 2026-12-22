@@ -64,7 +64,6 @@ import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.components.YouTubeTrailerDialog
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.core.theme.l10n
-import com.example.cinetix.data.repository.MockDataRepository
 import com.example.cinetix.domain.model.ComingSoonMovie
 import com.example.cinetix.domain.model.Movie
 import com.example.cinetix.domain.model.PopularCinema
@@ -76,6 +75,7 @@ import java.util.Locale
 fun HomeScreen(
     onMovieClick: (Movie) -> Unit,
     modifier: Modifier = Modifier,
+    selectedLocation: String = "Addis Ababa, Ethiopia",
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory())
 ) {
     val extendedColors = MaterialTheme.extendedColors
@@ -84,30 +84,47 @@ fun HomeScreen(
     val liveHeroSlides by viewModel.heroSlides.collectAsStateWithLifecycle()
     val liveComingSoon by viewModel.comingSoonMovies.collectAsStateWithLifecycle()
     val liveCinemas by viewModel.popularCinemas.collectAsStateWithLifecycle()
+    val filteredCinemas = remember(liveCinemas, selectedLocation) {
+        if (selectedLocation.isBlank() || selectedLocation.startsWith("Addis Ababa", ignoreCase = true)) {
+            liveCinemas
+        } else {
+            liveCinemas.filter {
+                it.location.contains(selectedLocation, ignoreCase = true) ||
+                    it.name.contains(selectedLocation, ignoreCase = true)
+            }.ifEmpty { liveCinemas }
+        }
+    }
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
+    var showFilters by remember { mutableStateOf(false) }
+    var selectedLanguage by remember { mutableStateOf("All") }
     var currentHeroIndex by remember { mutableIntStateOf(0) }
     var seeAllCategoryTitle by remember { mutableStateOf<String?>(null) }
     var showTrailerMovie by remember { mutableStateOf<Movie?>(null) }
 
     val categories = listOf("All", "Ethiopian Movies", "Hollywood", "Bollywood", "Action", "Drama", "Comedy")
+    val languages = remember(liveMovies) {
+        val dynamicLangs = liveMovies.map { it.language.trim() }.filter { it.isNotBlank() }.distinct()
+        listOf("All") + if (dynamicLangs.isNotEmpty()) dynamicLangs else listOf("Amharic", "English")
+    }
 
-    val movies = remember(liveMovies, searchQuery, selectedCategory) {
+    val movies = remember(liveMovies, searchQuery, selectedCategory, selectedLanguage) {
         liveMovies.filter { movie ->
             val matchesCategory = when (selectedCategory) {
                 "All" -> true
                 "Ethiopian Movies" -> movie.category == "Ethiopian Movies" || movie.category == "Ethiopian"
                 else -> movie.category.contains(selectedCategory, ignoreCase = true) || movie.genre.contains(selectedCategory, ignoreCase = true)
             }
+            val matchesLanguage = selectedLanguage == "All" || movie.language.equals(selectedLanguage, ignoreCase = true)
             val matchesSearch = movie.title.contains(searchQuery, ignoreCase = true) ||
                     (movie.titleAmharic?.contains(searchQuery, ignoreCase = true) == true)
-            matchesCategory && matchesSearch
+            matchesCategory && matchesLanguage && matchesSearch
         }
     }
 
     val heroSlides = if (liveHeroSlides.isNotEmpty()) liveHeroSlides else liveMovies.take(3)
-    val currentHero = heroSlides.getOrNull(currentHeroIndex % heroSlides.size) ?: MockDataRepository.heroSlides[0]
+    val currentHero = if (heroSlides.isNotEmpty()) heroSlides[currentHeroIndex % heroSlides.size] else null
 
     // Automatic 3-Second Auto-Scroll for Featured Hero Carousel
     LaunchedEffect(heroSlides) {
@@ -122,11 +139,11 @@ fun HomeScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 80.dp),
+            .padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         // 1. Featured Hero Banner Carousel
-        if (searchQuery.isEmpty()) {
+        if (searchQuery.isEmpty() && currentHero != null) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -198,7 +215,9 @@ fun HomeScreen(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 24.sp
                             ),
-                            color = Color.White
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
 
                         // Action Buttons: Book Tickets & Watch Trailer
@@ -223,28 +242,30 @@ fun HomeScreen(
                                 )
                             }
 
-                            Row(
-                                modifier = Modifier
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color.White.copy(alpha = 0.15f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                                    .clickable { showTrailerMovie = currentHero }
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = null,
-                                    tint = extendedColors.goldPrimary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = l10n("watch_trailer"),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White
-                                )
+                            if (!currentHero.trailerUrl.isNullOrBlank()) {
+                                Row(
+                                    modifier = Modifier
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color.White.copy(alpha = 0.15f))
+                                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                                        .clickable { showTrailerMovie = currentHero }
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = null,
+                                        tint = extendedColors.goldPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = l10n("watch_trailer"),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color.White
+                                    )
+                                }
                             }
                         }
 
@@ -320,14 +341,45 @@ fun HomeScreen(
                 )
 
                 IconButton(
-                    onClick = { },
+                    onClick = { showFilters = !showFilters },
                     modifier = Modifier.size(24.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Tune,
                         contentDescription = "Filter",
-                        tint = extendedColors.onSurfaceMuted
+                        tint = if (showFilters || selectedLanguage != "All") extendedColors.goldPrimary else extendedColors.onSurfaceMuted
                     )
+                }
+            }
+        }
+
+        if (showFilters) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(languages) { lang ->
+                    val isSelected = selectedLanguage == lang
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (isSelected) extendedColors.goldPrimary else MaterialTheme.colorScheme.surface)
+                            .border(
+                                1.dp,
+                                if (isSelected) extendedColors.goldPrimary else extendedColors.border,
+                                RoundedCornerShape(16.dp)
+                            )
+                            .clickable { selectedLanguage = lang }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = if (lang == "All") "All Languages" else lang,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else extendedColors.onSurfaceMuted
+                        )
+                    }
                 }
             }
         }
@@ -425,7 +477,7 @@ fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(if (liveComingSoon.isNotEmpty()) liveComingSoon else MockDataRepository.comingSoonMovies) { item ->
+                    items(liveComingSoon) { item ->
                         ComingSoonCard(item = item)
                     }
                 }
@@ -460,8 +512,11 @@ fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(if (liveCinemas.isNotEmpty()) liveCinemas else MockDataRepository.popularCinemas) { cinema ->
-                        PopularCinemaCard(cinema = cinema)
+                    items(filteredCinemas) { cinema ->
+                        PopularCinemaCard(
+                            cinema = cinema,
+                            onClick = { seeAllCategoryTitle = "Popular Cinemas" }
+                        )
                     }
                 }
             }
@@ -473,8 +528,8 @@ fun HomeScreen(
         SeeAllMoviesDialog(
             title = title,
             liveMovies = liveMovies,
-            liveComingSoon = if (liveComingSoon.isNotEmpty()) liveComingSoon else MockDataRepository.comingSoonMovies,
-            liveCinemas = if (liveCinemas.isNotEmpty()) liveCinemas else MockDataRepository.popularCinemas,
+            liveComingSoon = liveComingSoon,
+            liveCinemas = liveCinemas,
             onDismiss = { seeAllCategoryTitle = null },
             onMovieClick = { movie ->
                 seeAllCategoryTitle = null
@@ -495,12 +550,13 @@ fun HomeScreen(
 @Composable
 private fun NowShowingMovieCard(
     movie: Movie,
-    onBookClick: () -> Unit
+    onBookClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .width(170.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surface)
@@ -588,11 +644,14 @@ private fun NowShowingMovieCard(
 }
 
 @Composable
-private fun ComingSoonCard(item: ComingSoonMovie) {
+private fun ComingSoonCard(
+    item: ComingSoonMovie,
+    modifier: Modifier = Modifier
+) {
     val extendedColors = MaterialTheme.extendedColors
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .width(140.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surface)
@@ -626,26 +685,34 @@ private fun ComingSoonCard(item: ComingSoonMovie) {
         Text(
             text = item.openingDate,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = extendedColors.goldPrimary
+            color = extendedColors.goldPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
 @Composable
-private fun PopularCinemaCard(cinema: PopularCinema) {
+private fun PopularCinemaCard(
+    cinema: PopularCinema,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
+) {
     val extendedColors = MaterialTheme.extendedColors
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .width(280.dp)
+            .height(244.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, extendedColors.border, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(130.dp)
+                .height(126.dp)
                 .background(extendedColors.surfaceSecondary)
         ) {
             AsyncImage(
@@ -654,55 +721,94 @@ private fun PopularCinemaCard(cinema: PopularCinema) {
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
             )
+
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                        )
+                    )
+            )
+
+            if (cinema.startingPriceEtb > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.8f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "From ${cinema.startingPriceEtb.toInt()} ETB",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = extendedColors.goldPrimary,
+                        maxLines = 1
+                    )
+                }
+            }
         }
 
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = cinema.name,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = cinema.location,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = extendedColors.onSurfaceMuted
-                    )
-                }
-
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "${cinema.startingPriceEtb.toInt()} ETB",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = extendedColors.goldPrimary
+                    text = cinema.name,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = cinema.location,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extendedColors.onSurfaceMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(cinema.showtimes) { time ->
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(extendedColors.surfaceSecondary)
-                            .border(1.dp, extendedColors.border, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = time,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
-                        )
+            if (cinema.showtimes.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(extendedColors.surfaceSecondary)
+                        .border(1.dp, extendedColors.border, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "Daily Showtimes",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                        color = extendedColors.onSurfaceMuted,
+                        maxLines = 1
+                    )
+                }
+            } else {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(cinema.showtimes.take(4)) { time ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(extendedColors.surfaceSecondary)
+                                .border(1.dp, extendedColors.border, RoundedCornerShape(6.dp))
+                                .padding(horizontal = 8.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = time,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -731,6 +837,22 @@ private fun SeeAllMoviesDialog(
         }
     }
 
+    val filteredComingSoon = remember(liveComingSoon, filterQuery) {
+        liveComingSoon.filter {
+            filterQuery.isBlank() ||
+                    it.title.contains(filterQuery, ignoreCase = true) ||
+                    (it.titleAmharic?.contains(filterQuery, ignoreCase = true) == true)
+        }
+    }
+
+    val filteredCinemas = remember(liveCinemas, filterQuery) {
+        liveCinemas.filter {
+            filterQuery.isBlank() ||
+                    it.name.contains(filterQuery, ignoreCase = true) ||
+                    it.location.contains(filterQuery, ignoreCase = true)
+        }
+    }
+
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -749,7 +871,7 @@ private fun SeeAllMoviesDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "$title (${if (title == "Popular Cinemas") liveCinemas.size else if (title == "Coming Soon") liveComingSoon.size else filteredMovies.size})",
+                    text = "$title (${if (title == "Popular Cinemas") filteredCinemas.size else if (title == "Coming Soon") filteredComingSoon.size else filteredMovies.size})",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -802,11 +924,15 @@ private fun SeeAllMoviesDialog(
                 "Popular Cinemas" -> {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(1),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(liveCinemas) { cinema ->
-                            PopularCinemaCard(cinema = cinema)
+                        items(filteredCinemas) { cinema ->
+                            PopularCinemaCard(
+                                cinema = cinema,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = onDismiss
+                            )
                         }
                     }
                 }
@@ -817,8 +943,11 @@ private fun SeeAllMoviesDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(liveComingSoon) { item ->
-                            ComingSoonCard(item = item)
+                        items(filteredComingSoon) { item ->
+                            ComingSoonCard(
+                                item = item,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
@@ -832,7 +961,8 @@ private fun SeeAllMoviesDialog(
                         items(filteredMovies) { movie ->
                             NowShowingMovieCard(
                                 movie = movie,
-                                onBookClick = { onMovieClick(movie) }
+                                onBookClick = { onMovieClick(movie) },
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }

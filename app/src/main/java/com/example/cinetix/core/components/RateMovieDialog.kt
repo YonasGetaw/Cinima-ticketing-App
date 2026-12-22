@@ -48,6 +48,7 @@ fun RateMovieDialog(
     val extendedColors = MaterialTheme.extendedColors
     var selectedRating by remember { mutableDoubleStateOf(5.0) }
     var reviewComment by remember { mutableStateOf("") }
+    var isSubmitting by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -176,8 +177,15 @@ fun RateMovieDialog(
 
             // Submit Button
             PrimaryButton(
-                text = "Submit Rating & Review",
-                onClick = { onSubmitRating(selectedRating, reviewComment) },
+                text = if (isSubmitting) "Submitting..." else "Submit Rating & Review",
+                enabled = !isSubmitting,
+                isLoading = isSubmitting,
+                onClick = {
+                    if (!isSubmitting) {
+                        isSubmitting = true
+                        onSubmitRating(selectedRating, reviewComment)
+                    }
+                },
                 modifier = Modifier.fillMaxWidth()
             )
         }

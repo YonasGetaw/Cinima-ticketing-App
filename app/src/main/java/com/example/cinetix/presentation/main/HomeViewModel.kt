@@ -3,9 +3,8 @@ package com.example.cinetix.presentation.main
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.cinetix.core.network.SupabaseClientModule
+import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.data.repository.MovieRepository
-import com.example.cinetix.data.repository.SupabaseMovieRepositoryImpl
 import com.example.cinetix.domain.model.ComingSoonMovie
 import com.example.cinetix.domain.model.Movie
 import com.example.cinetix.domain.model.PopularCinema
@@ -13,7 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 class HomeViewModel(
-    private val movieRepository: MovieRepository = SupabaseMovieRepositoryImpl(SupabaseClientModule.client)
+    private val movieRepository: MovieRepository = CineTixContainer.movieRepository
 ) : ViewModel() {
 
     val movies: StateFlow<List<Movie>> = movieRepository.movies
@@ -34,7 +33,7 @@ class HomeViewModel(
     }
 
     class Factory(
-        private val repository: MovieRepository = SupabaseMovieRepositoryImpl(SupabaseClientModule.client)
+        private val repository: MovieRepository = CineTixContainer.movieRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {

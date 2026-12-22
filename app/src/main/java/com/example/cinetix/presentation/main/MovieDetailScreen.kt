@@ -35,6 +35,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,12 +58,16 @@ import coil.compose.AsyncImage
 import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.components.RateMovieDialog
+import com.example.cinetix.core.components.SecondaryButton
 import com.example.cinetix.core.components.YouTubeTrailerDialog
-import com.example.cinetix.core.network.SupabaseClientModule
+import com.example.cinetix.core.datastore.UserPreferences
+import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.extendedColors
-import com.example.cinetix.data.repository.MockDataRepository
-import com.example.cinetix.data.repository.SupabaseMovieRepositoryImpl
+import com.example.cinetix.core.utils.ErrorContext
+import com.example.cinetix.core.utils.toUserFriendlyMessage
 import com.example.cinetix.domain.model.Movie
+import com.example.cinetix.domain.model.MovieReview
+import com.example.cinetix.domain.model.TicketStatus
 import kotlinx.coroutines.launch
 
 @Composable
@@ -74,25 +80,33 @@ fun MovieDetailScreen(
     val context = LocalContext.current
     val extendedColors = MaterialTheme.extendedColors
     val coroutineScope = rememberCoroutineScope()
+    val userPreferences = remember { UserPreferences(context.applicationContext) }
 
-    var isBookmarked by remember { mutableStateOf(false) }
+    val favoriteMovieIds by userPreferences.favoriteMovieIds.collectAsState(initial = emptySet())
+    val isBookmarked = movie.id in favoriteMovieIds
     var showTrailerDialog by remember { mutableStateOf(false) }
     var showRateDialog by remember { mutableStateOf(false) }
+    var reviews by remember { mutableStateOf<List<MovieReview>>(emptyList()) }
 
-    val movieRepository = remember { SupabaseMovieRepositoryImpl(SupabaseClientModule.client) }
-    val userTickets by MockDataRepository.userTickets.collectAsStateWithLifecycle()
+    val movieRepository = CineTixContainer.movieRepository
+    val liveMovies by movieRepository.movies.collectAsStateWithLifecycle()
+    val currentMovie = remember(liveMovies, movie) {
+        liveMovies.firstOrNull { it.id == movie.id } ?: movie
+    }
+    val userTickets by movieRepository.userTickets.collectAsStateWithLifecycle()
 
-    // Verified ticket buyer check: Only customers who bought a ticket for this movie can rate
-    val matchingTicket = userTickets.firstOrNull {
-        it.movieTitle.contains(movie.title, ignoreCase = true) || movie.title.contains(it.movieTitle, ignoreCase = true)
+    LaunchedEffect(currentMovie.id) {
+        movieRepository.fetchMovieReviews(currentMovie.id).onSuccess { loaded ->
+            reviews = loaded
+        }
+    }
+
+    // Verified ticket buyer check: Only customers with a non-cancelled ticket for this movie can rate
+    val matchingTicket = userTickets.firstOrNull { ticket ->
+        ticket.status != TicketStatus.CANCELLED &&
+            ticket.movieTitle.trim().equals(currentMovie.title.trim(), ignoreCase = true)
     }
     val hasPurchasedTicket = matchingTicket != null
-
-    val castList = listOf(
-        CastMember("Abel Tesfaye", "Dawit", "https://lh3.googleusercontent.com/aida/ALJJyrBGKH8sRp8nH4X-i_qR7saoPe8daly0Auwg9Z6ftQoYI1Bdsr--6g1KIBedhNdtBMNlFje5RauKThoRn-UWuv6Vy4kxaT3SAZn_6VQgXKGpRVN0u5_EkLnnCh6blFPJi2_MSgpYq0cJbwXeJ3Px7gxVtYTU_r_cQ46xnMchtPAZJJigMuwYp2eLok6EpxF8Zz4JgntvZSAt6EELIZbkCOxvwJgoLeH0uC8nKdYzLUrY0pv8"),
-        CastMember("Mekdes Bekele", "Selam", "https://lh3.googleusercontent.com/aida/ALJJyrBBWw1b2cf6iSWGiFf33maSM_uGIC0g3_3aDNLfqGP3Y3SWJHaa6Fw-FkVFh-yKdLt8bZXhoAO2476_tB2ROMNm98an9G_dvFTTO0clEP99-f9Nm9NQq7TtKw6FH6HpjdKTQvW6Sf2knPPwpNf8rqVUQEUbaG4R0JYU6QQYFNETnaTdHm3HUMusZ8mb5P1Ea-9CNcQAUkInxHuPe57s66duMhfSR5WXWnSMF58kxIm0PRatG6hO"),
-        CastMember("Tewodros Girma", "Abebe", "https://lh3.googleusercontent.com/aida/ALJJyrC1tfZ0fQ-0-9NMzM3ZNhrTsqI0xhOvcuGZfMbAThxLfPg_gG9VQmikc-1qiB9tea7bRTfmwHd5V9_dg1X94hpG4JRxZgGL-RuOEOQSJYEvUv6mGhOZI-Aou4wDLUk4eunAZa6f2m3nakrSHYhRW8vzpZeeQv4laWGJdNSnIsBGa0vPHiVMRKsWpU6G4oNY2t9vmLNuN5vUQsrzm4d1p0rJioZV2LAm-YUXu-1MHpzH7vgVkpDE2EqH")
-    )
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -147,11 +161,29 @@ fun MovieDetailScreen(
                         contentDescription = "Back"
                     )
 
-                    CineTixIconButton(
-                        icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                        onClick = { isBookmarked = !isBookmarked },
-                        contentDescription = "Bookmark"
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!currentMovie.trailerUrl.isNullOrBlank()) {
+                            CineTixIconButton(
+                                icon = Icons.Default.PlayArrow,
+                                onClick = { showTrailerDialog = true },
+                                contentDescription = "Watch Trailer"
+                            )
+                        }
+                        CineTixIconButton(
+                            icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                            onClick = {
+                                val nextFavorite = !isBookmarked
+                                coroutineScope.launch {
+                                    userPreferences.toggleFavoriteMovie(movie.id)
+                                    movieRepository.syncFavoriteMovie(movie.id, nextFavorite)
+                                }
+                            },
+                            contentDescription = "Bookmark"
+                        )
+                    }
                 }
 
                 // Overlapping Poster & Title Card
@@ -194,7 +226,7 @@ fun MovieDetailScreen(
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = "13+",
+                                    text = "${movie.durationMinutes} min",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -211,7 +243,7 @@ fun MovieDetailScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "${movie.rating}",
+                                    text = "${currentMovie.rating}",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = extendedColors.goldPrimary
                                 )
@@ -231,7 +263,7 @@ fun MovieDetailScreen(
                         )
 
                         Text(
-                            text = "${movie.genre} · Premiering 2026",
+                            text = "${movie.genre} · ${movie.releaseYear}",
                             style = MaterialTheme.typography.bodySmall,
                             color = extendedColors.onSurfaceMuted
                         )
@@ -287,7 +319,7 @@ fun MovieDetailScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "${movie.rating} / 5.0",
+                            text = "${currentMovie.rating} / 5.0",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                             color = extendedColors.goldPrimary
                         )
@@ -325,30 +357,63 @@ fun MovieDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surface)
-                            .border(1.dp, extendedColors.border, RoundedCornerShape(12.dp))
-                            .padding(12.dp),
+                            .border(1.dp, extendedColors.border, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Lock,
                             contentDescription = null,
-                            tint = extendedColors.goldPrimary,
-                            modifier = Modifier.size(20.dp)
+                            tint = extendedColors.onSurfaceMuted,
+                            modifier = Modifier.size(16.dp)
                         )
-                        Column {
-                            Text(
-                                text = "Verified Ticket Buyer Rating Restriction",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Only customers who purchased a ticket for this movie can submit a rating.",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                                color = extendedColors.onSurfaceMuted
-                            )
+                        Text(
+                            text = "Book a ticket for this movie to submit a verified rating.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extendedColors.onSurfaceMuted
+                        )
+                    }
+                }
+
+                if (reviews.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        reviews.take(5).forEach { review ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, extendedColors.border, RoundedCornerShape(10.dp))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = review.userName,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "★ ${review.rating}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = extendedColors.goldPrimary
+                                    )
+                                }
+                                if (review.reviewText.isNotBlank()) {
+                                    Text(
+                                        text = review.reviewText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = extendedColors.onSurfaceMuted
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -375,7 +440,7 @@ fun MovieDetailScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Subtitles", style = MaterialTheme.typography.labelSmall, color = extendedColors.onSurfaceMuted)
-                        Text("English & Amharic", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                        Text(movie.subtitle?.takeIf { it.isNotBlank() } ?: "None", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
 
@@ -385,88 +450,98 @@ fun MovieDetailScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Director", style = MaterialTheme.typography.labelSmall, color = extendedColors.onSurfaceMuted)
-                        Text(movie.director, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                        Text(movie.director.ifBlank { "—" }, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Production", style = MaterialTheme.typography.labelSmall, color = extendedColors.onSurfaceMuted)
-                        Text("Addis Film House", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                        Text(movie.production?.takeIf { it.isNotBlank() } ?: "—", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
 
-            // Official Trailer Preview Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            if (movie.castMembers.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Official Trailer",
+                        text = "Cast",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onBackground
                     )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(extendedColors.surfaceSecondary)
-                        .border(1.dp, extendedColors.border, RoundedCornerShape(12.dp))
-                        .clickable { showTrailerDialog = true }
-                ) {
-                    AsyncImage(
-                        model = movie.backdropUrl,
-                        contentDescription = "Trailer",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize()
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(Color.Black.copy(alpha = 0.35f))
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(extendedColors.goldPrimary)
-                            .align(Alignment.Center),
-                        contentAlignment = Alignment.Center
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Play",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(32.dp)
-                        )
+                        items(movie.castMembers) { member ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.width(76.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(CircleShape)
+                                        .background(extendedColors.surfaceSecondary)
+                                        .border(1.dp, extendedColors.border, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!member.imageUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = member.imageUrl,
+                                            contentDescription = member.name,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.matchParentSize()
+                                        )
+                                    } else {
+                                        Text(
+                                            text = member.name.take(1).uppercase(),
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = extendedColors.goldPrimary
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = member.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2
+                                )
+                            }
+                        }
                     }
                 }
             }
+
         }
 
-        // Fixed Bottom CTA Button
-        Box(
+        // Fixed Bottom CTA Bar (Book Tickets + Watch Trailer side-by-side)
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.background)
                 .border(1.dp, extendedColors.border)
-                .padding(16.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            if (!currentMovie.trailerUrl.isNullOrBlank()) {
+                SecondaryButton(
+                    text = "Watch Trailer",
+                    icon = Icons.Default.PlayArrow,
+                    onClick = { showTrailerDialog = true },
+                    modifier = Modifier.weight(1f)
+                )
+            }
             PrimaryButton(
-                text = "Book Movie Tickets",
+                text = "Book Tickets",
                 onClick = onBookTicketsClick,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -474,33 +549,40 @@ fun MovieDetailScreen(
     // Trailer Dialog
     if (showTrailerDialog) {
         YouTubeTrailerDialog(
-            movie = movie,
+            movie = currentMovie,
             onDismiss = { showTrailerDialog = false }
         )
     }
 
     // Rate Movie Dialog
-    if (showRateDialog) {
+    if (showRateDialog && matchingTicket != null) {
         RateMovieDialog(
-            movie = movie,
-            verifiedBookingRef = matchingTicket?.bookingReference ?: "CTX-VERIFIED",
+            movie = currentMovie,
+            verifiedBookingRef = matchingTicket.bookingReference,
             onDismiss = { showRateDialog = false },
             onSubmitRating = { rating, comment ->
                 coroutineScope.launch {
                     val result = movieRepository.submitMovieReview(
-                        movieId = movie.id,
+                        movieId = currentMovie.id,
                         rating = rating,
                         reviewText = comment,
-                        bookingRef = matchingTicket?.bookingReference ?: "CTX-VERIFIED"
+                        bookingRef = matchingTicket.bookingReference
                     )
                     result.fold(
                         onSuccess = {
+                            movieRepository.fetchMovieReviews(currentMovie.id).onSuccess { reviews = it }
                             Toast.makeText(context, "Rating submitted! Updated movie rating on Supabase.", Toast.LENGTH_SHORT).show()
                             showRateDialog = false
                         },
-                        onFailure = {
-                            Toast.makeText(context, "Rating recorded! Updated average rating.", Toast.LENGTH_SHORT).show()
-                            showRateDialog = false
+                        onFailure = { err ->
+                            Toast.makeText(
+                                context,
+                                err.toUserFriendlyMessage(
+                                    ErrorContext.BOOKING,
+                                    "Unable to submit rating right now."
+                                ),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     )
                 }
@@ -508,9 +590,3 @@ fun MovieDetailScreen(
         )
     }
 }
-
-private data class CastMember(
-    val name: String,
-    val role: String,
-    val imageUrl: String
-)
