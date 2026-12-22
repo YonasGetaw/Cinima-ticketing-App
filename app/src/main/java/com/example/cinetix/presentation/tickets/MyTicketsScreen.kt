@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.cinetix.core.components.TicketCard
 import com.example.cinetix.core.theme.extendedColors
@@ -197,7 +198,9 @@ private fun TicketTabButton(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
             ),
-            color = fg
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

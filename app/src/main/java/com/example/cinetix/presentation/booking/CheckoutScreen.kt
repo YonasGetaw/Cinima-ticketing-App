@@ -60,11 +60,12 @@ fun CheckoutScreen(
     subtotalEtb: Double,
     onInitiatePayment: (totalEtb: Double, paymentType: PaymentType) -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    errorMessage: String? = null
 ) {
     val extendedColors = MaterialTheme.extendedColors
     var selectedPaymentType by remember { mutableStateOf(PaymentType.TELEBIRR) }
-    var isLoading by remember { mutableStateOf(false) }
 
     val serviceFeeEtb = 20.0
     val totalEtb = subtotalEtb + serviceFeeEtb
@@ -211,11 +212,26 @@ fun CheckoutScreen(
             )
         }
 
+        if (!errorMessage.isNullOrBlank()) {
+            Text(
+                text = errorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = extendedColors.error,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(extendedColors.error.copy(alpha = 0.12f))
+                    .border(1.dp, extendedColors.error.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                    .padding(12.dp)
+            )
+        }
+
         PrimaryButton(
             text = "Pay ${totalEtb.toInt()} ETB via Chapa (${selectedPaymentType.name.replace("_", " ")})",
             onClick = {
                 onInitiatePayment(totalEtb, selectedPaymentType)
             },
+            enabled = !isLoading,
             isLoading = isLoading
         )
     }

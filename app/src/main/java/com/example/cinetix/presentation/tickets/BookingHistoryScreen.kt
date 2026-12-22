@@ -41,9 +41,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cinetix.core.components.TicketDetailDialog
+import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.core.theme.l10n
-import com.example.cinetix.data.repository.MockDataRepository
 import com.example.cinetix.domain.model.Ticket
 import com.example.cinetix.domain.model.TicketStatus
 
@@ -52,7 +52,7 @@ fun BookingHistoryScreen(
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
-    val userTickets by MockDataRepository.userTickets.collectAsStateWithLifecycle()
+    val userTickets by CineTixContainer.movieRepository.userTickets.collectAsStateWithLifecycle()
 
     var selectedTab by remember { mutableStateOf(0) } // 0 = Active Bookings, 1 = Past History
     var searchQuery by remember { mutableStateOf("") }

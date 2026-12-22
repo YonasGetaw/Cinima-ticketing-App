@@ -1,6 +1,8 @@
 package com.example.cinetix.core.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.example.cinetix.core.theme.extendedColors
 
 enum class SeatStatus {
-    AVAILABLE, SELECTED, RESERVED, VIP
+    AVAILABLE, SELECTED, RESERVED, VIP, DISABLED
 }
 
 data class SeatItem(
@@ -84,61 +86,72 @@ fun SeatGrid(
         // Seats Matrix grouped by row
         val rows = seats.groupBy { it.row }.toSortedMap()
 
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            contentAlignment = Alignment.Center
         ) {
-            rows.forEach { (rowName, rowSeats) ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = rowName,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = extendedColors.onSurfaceMuted,
-                        modifier = Modifier.padding(end = 6.dp)
-                    )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                rows.forEach { (rowName, rowSeats) ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = rowName,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = extendedColors.onSurfaceMuted,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
 
-                    rowSeats.sortedBy { it.number }.forEach { seat ->
-                        val isSelected = selectedSeatIds.contains(seat.id)
+                        rowSeats.sortedBy { it.number }.forEach { seat ->
+                            if (seat.status == SeatStatus.DISABLED) {
+                                Box(modifier = Modifier.size(32.dp))
+                            } else {
+                                val isSelected = selectedSeatIds.contains(seat.id)
 
-                        val seatColor = when {
-                            isSelected -> extendedColors.goldPrimary
-                            seat.status == SeatStatus.RESERVED -> extendedColors.onSurfaceMuted.copy(alpha = 0.25f)
-                            seat.status == SeatStatus.VIP -> extendedColors.goldSecondary
-                            else -> extendedColors.surfaceSecondary
-                        }
-
-                        val seatBorder = when {
-                            isSelected -> extendedColors.goldPrimary
-                            seat.status == SeatStatus.VIP -> extendedColors.goldSecondary
-                            else -> extendedColors.border
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(seatColor)
-                                .border(1.dp, seatBorder, RoundedCornerShape(6.dp))
-                                .clickable(enabled = seat.status != SeatStatus.RESERVED) {
-                                    onSeatToggle(seat)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = seat.number.toString(),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = if (isSelected || seat.status == SeatStatus.VIP) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
+                                val seatColor = when {
+                                    isSelected -> extendedColors.goldPrimary
+                                    seat.status == SeatStatus.RESERVED -> extendedColors.onSurfaceMuted.copy(alpha = 0.25f)
+                                    seat.status == SeatStatus.VIP -> extendedColors.goldSecondary
+                                    else -> extendedColors.surfaceSecondary
                                 }
-                            )
+
+                                val seatBorder = when {
+                                    isSelected -> extendedColors.goldPrimary
+                                    seat.status == SeatStatus.VIP -> extendedColors.goldSecondary
+                                    else -> extendedColors.border
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(seatColor)
+                                        .border(1.dp, seatBorder, RoundedCornerShape(6.dp))
+                                        .clickable(enabled = seat.status != SeatStatus.RESERVED) {
+                                            onSeatToggle(seat)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = seat.number.toString(),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = if (isSelected || seat.status == SeatStatus.VIP) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

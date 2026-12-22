@@ -16,14 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,18 +39,40 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.theme.extendedColors
+import com.example.cinetix.core.utils.ErrorContext
+import com.example.cinetix.core.utils.toUserFriendlyMessage
+import kotlinx.coroutines.launch
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun ChapaPaymentScreen(
     checkoutUrl: String,
-    onPaymentSuccess: () -> Unit,
+    onVerifyAndComplete: suspend () -> Result<Unit>,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
+    val coroutineScope = rememberCoroutineScope()
+
     var isLoading by remember { mutableStateOf(true) }
-    var hasError by remember { mutableStateOf(false) }
+    var hasLoadError by remember { mutableStateOf(false) }
+    var isVerifying by remember { mutableStateOf(false) }
+    var verificationError by remember { mutableStateOf<String?>(null) }
+
+    fun verifyPayment() {
+        if (isVerifying) return
+        isVerifying = true
+        verificationError = null
+        coroutineScope.launch {
+            onVerifyAndComplete().onFailure { err ->
+                verificationError = err.toUserFriendlyMessage(
+                    ErrorContext.PAYMENT,
+                    "Unable to verify payment yet. Please try again."
+                )
+            }
+            isVerifying = false
+        }
+    }
 
     Column(
         modifier = modifier
@@ -84,89 +103,40 @@ fun ChapaPaymentScreen(
             Spacer(modifier = Modifier.size(40.dp))
         }
 
-        if (hasError || checkoutUrl.isBlank() || !checkoutUrl.startsWith("http")) {
-            // Clean Fallback Chapa Test Payment Sheet
+        if (hasLoadError || checkoutUrl.isBlank() || !checkoutUrl.startsWith("http")) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(extendedColors.goldPrimary.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = null,
-                        tint = extendedColors.goldPrimary,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-
+                Icon(
+                    imageVector = Icons.Default.ErrorOutline,
+                    contentDescription = null,
+                    tint = extendedColors.error,
+                    modifier = Modifier.size(48.dp)
+                )
+                Spacer(modifier = Modifier.size(12.dp))
                 Text(
-                    text = "Secured by Chapa Payment Gateway",
+                    text = "Unable to load Chapa checkout page",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground
                 )
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, extendedColors.border, RoundedCornerShape(16.dp))
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Payment Method",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = extendedColors.onSurfaceMuted
-                        )
-                        Text(
-                            text = "Telebirr / CBE Birr / Card",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = extendedColors.goldPrimary
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Transaction Status",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = extendedColors.onSurfaceMuted
-                        )
-                        Text(
-                            text = "READY FOR PAYMENT",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = extendedColors.success
-                        )
-                    }
-                }
-
+                Spacer(modifier = Modifier.size(6.dp))
+                Text(
+                    text = "Please go back and retry initializing Chapa payment.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extendedColors.onSurfaceMuted
+                )
+                Spacer(modifier = Modifier.size(16.dp))
                 PrimaryButton(
-                    text = "Confirm & Pay via Chapa",
-                    onClick = onPaymentSuccess
+                    text = "Go Back",
+                    onClick = onBackClick
                 )
             }
         } else {
-            // WebView Container
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -182,16 +152,34 @@ fun ChapaPaymentScreen(
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     super.onPageFinished(view, url)
                                     isLoading = false
+                                    if (url != null && url.contains("chapa-return")) {
+                                        verifyPayment()
+                                    }
                                 }
 
-                                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                                override fun onReceivedError(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                    error: WebResourceError?
+                                ) {
                                     super.onReceivedError(view, request, error)
-                                    hasError = true
+                                    if (request?.isForMainFrame == true) {
+                                        val failingUrl = request.url?.toString().orEmpty()
+                                        if (failingUrl.contains("chapa-return")) {
+                                            verifyPayment()
+                                        } else {
+                                            hasLoadError = true
+                                        }
+                                    }
                                 }
 
-                                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                                    if (url != null && (url.contains("chapa-return") || url.contains("success") || url.contains("callback"))) {
-                                        onPaymentSuccess()
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?
+                                ): Boolean {
+                                    val url = request?.url?.toString().orEmpty()
+                                    if (url.contains("chapa-return")) {
+                                        verifyPayment()
                                         return true
                                     }
                                     return false
@@ -210,20 +198,35 @@ fun ChapaPaymentScreen(
                     )
                 }
             }
-        }
 
-        // Bottom Bar
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PrimaryButton(
-                text = "I Have Completed Chapa Payment",
-                onClick = onPaymentSuccess
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (!verificationError.isNullOrBlank()) {
+                    Text(
+                        text = verificationError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extendedColors.error,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(extendedColors.error.copy(alpha = 0.12f))
+                            .border(1.dp, extendedColors.error.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
+                            .padding(10.dp)
+                    )
+                }
+
+                PrimaryButton(
+                    text = if (isVerifying) "Verifying Chapa Payment..." else "Verify & Complete Payment",
+                    enabled = !isVerifying,
+                    isLoading = isVerifying,
+                    onClick = { verifyPayment() }
+                )
+            }
         }
     }
 }

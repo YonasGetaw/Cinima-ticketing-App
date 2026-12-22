@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.core.utils.QrCodeGenerator
+import com.example.cinetix.core.utils.TicketActions
 import com.example.cinetix.domain.model.SnackOrderItem
 import com.example.cinetix.domain.model.Ticket
 import com.example.cinetix.domain.model.TicketStatus
@@ -119,6 +121,7 @@ fun TicketCard(
     onDownloadClick: (() -> Unit)? = null,
     onShareClick: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
     val extendedColors = MaterialTheme.extendedColors
     val titleFormatted = if (!movieTitleAmharic.isNullOrEmpty()) "$movieTitle ($movieTitleAmharic)" else movieTitle
     val effectivePayload = qrCodePayload ?: """
@@ -381,7 +384,13 @@ fun TicketCard(
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .border(1.dp, extendedColors.border, RoundedCornerShape(12.dp))
-                        .clickable { onDownloadClick?.invoke() }
+                        .clickable {
+                            if (onDownloadClick != null) {
+                                onDownloadClick()
+                            } else {
+                                TicketActions.saveTicketQr(context, qrBitmap, bookingRef)
+                            }
+                        }
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -409,7 +418,13 @@ fun TicketCard(
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .border(1.dp, extendedColors.border, RoundedCornerShape(12.dp))
-                        .clickable { onShareClick?.invoke() }
+                        .clickable {
+                            if (onShareClick != null) {
+                                onShareClick()
+                            } else {
+                                TicketActions.shareTicket(context, effectivePayload, bookingRef)
+                            }
+                        }
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -442,6 +457,7 @@ private fun MetadataItem(
     modifier: Modifier = Modifier,
     isHighlighted: Boolean = false
 ) {
+    val context = LocalContext.current
     val extendedColors = MaterialTheme.extendedColors
     Column(
         modifier = modifier,
@@ -467,6 +483,7 @@ private fun MetadataItem(
 
 @Composable
 private fun TicketPerforationDivider() {
+    val context = LocalContext.current
     val extendedColors = MaterialTheme.extendedColors
     val bgColor = MaterialTheme.colorScheme.background
 

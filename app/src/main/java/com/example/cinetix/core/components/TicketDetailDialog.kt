@@ -57,6 +57,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.core.utils.QrCodeGenerator
+import com.example.cinetix.core.utils.TicketActions
 import com.example.cinetix.domain.model.Ticket
 import com.example.cinetix.domain.model.TicketStatus
 
@@ -73,11 +74,7 @@ fun TicketDetailDialog(
     var showScanPreview by remember { mutableStateOf(true) }
 
     val qrPayload = remember(ticket) {
-        if (ticket.qrCodeData.isNotBlank() && ticket.qrCodeData.contains("Movie")) {
-            ticket.qrCodeData
-        } else {
-            ticket.fullQrScanPayload
-        }
+        ticket.fullQrScanPayload
     }
 
     val qrBitmap = remember(qrPayload) { QrCodeGenerator.generateCleanQrCode(qrPayload, 512) }
@@ -440,8 +437,11 @@ fun TicketDetailDialog(
                             .clip(RoundedCornerShape(12.dp))
                             .background(extendedColors.goldPrimary)
                             .clickable {
-                                Toast.makeText(context, "Ticket saved to gallery", Toast.LENGTH_SHORT).show()
-                                onDownloadClick?.invoke()
+                                if (onDownloadClick != null) {
+                                    onDownloadClick()
+                                } else {
+                                    TicketActions.saveTicketQr(context, qrBitmap, ticket.bookingReference)
+                                }
                             }
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
@@ -471,8 +471,11 @@ fun TicketDetailDialog(
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .border(1.dp, extendedColors.border, RoundedCornerShape(12.dp))
                             .clickable {
-                                Toast.makeText(context, "Sharing ticket details...", Toast.LENGTH_SHORT).show()
-                                onShareClick?.invoke()
+                                if (onShareClick != null) {
+                                    onShareClick()
+                                } else {
+                                    TicketActions.shareTicket(context, qrPayload, ticket.bookingReference)
+                                }
                             }
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center

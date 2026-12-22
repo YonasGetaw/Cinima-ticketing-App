@@ -16,9 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,8 +34,10 @@ import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.components.SeatGrid
 import com.example.cinetix.core.components.SeatItem
+import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.extendedColors
-import com.example.cinetix.data.repository.MockDataRepository
+import com.example.cinetix.core.utils.ErrorContext
+import com.example.cinetix.core.utils.toUserFriendlyMessage
 import com.example.cinetix.domain.model.Cinema
 import com.example.cinetix.domain.model.Movie
 import com.example.cinetix.domain.model.Showtime
@@ -48,8 +52,35 @@ fun SeatSelectionScreen(
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
-    val seats = remember { MockDataRepository.getSeatsForShowtime(showtime.id) }
-    var selectedSeatIds by remember { mutableStateOf(setOf<String>()) }
+    val movieRepository = CineTixContainer.movieRepository
+
+    var seats by remember { mutableStateOf<List<SeatItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var selectedSeatIds by remember(showtime.id) { mutableStateOf(setOf<String>()) }
+
+    LaunchedEffect(showtime.id, cinema.id, showtime.hallName) {
+        isLoading = true
+        errorText = null
+        movieRepository.fetchSeatsForShowtime(
+            cinemaId = cinema.id,
+            hallName = showtime.hallName,
+            showtimeId = showtime.id,
+            basePriceEtb = showtime.ticketPriceEtb
+        ).fold(
+            onSuccess = { loadedSeats ->
+                seats = loadedSeats
+                isLoading = false
+            },
+            onFailure = { err ->
+                errorText = err.toUserFriendlyMessage(
+                    ErrorContext.BOOKING,
+                    "Unable to load seats. Please try again."
+                )
+                isLoading = false
+            }
+        )
+    }
 
     val selectedSeatsList = seats.filter { it.id in selectedSeatIds }
     val totalPriceEtb = selectedSeatsList.sumOf { it.priceEtb }
@@ -81,7 +112,7 @@ fun SeatSelectionScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "${cinema.name} • ${showtime.time}",
+                    text = "${cinema.name} • ${showtime.hallName} • ${showtime.time}",
                     style = MaterialTheme.typography.bodySmall,
                     color = extendedColors.onSurfaceMuted
                 )
@@ -90,18 +121,46 @@ fun SeatSelectionScreen(
             Spacer(modifier = Modifier.size(40.dp))
         }
 
-        // Interactive Seat Grid
-        SeatGrid(
-            seats = seats,
-            selectedSeatIds = selectedSeatIds,
-            onSeatToggle = { seat ->
-                selectedSeatIds = if (selectedSeatIds.contains(seat.id)) {
-                    selectedSeatIds - seat.id
-                } else {
-                    selectedSeatIds + seat.id
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = extendedColors.goldPrimary)
                 }
             }
-        )
+            errorText != null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = errorText ?: "Failed to load seats.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = extendedColors.error
+                    )
+                }
+            }
+            else -> {
+                // Interactive Seat Grid
+                SeatGrid(
+                    seats = seats,
+                    selectedSeatIds = selectedSeatIds,
+                    onSeatToggle = { seat ->
+                        selectedSeatIds = if (selectedSeatIds.contains(seat.id)) {
+                            selectedSeatIds - seat.id
+                        } else {
+                            selectedSeatIds + seat.id
+                        }
+                    }
+                )
+            }
+        }
 
         // Summary Bar Card
         Column(

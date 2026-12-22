@@ -1,6 +1,5 @@
 package com.example.cinetix.presentation.snacks
 
-import android.graphics.Bitmap
 import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,10 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,49 +41,66 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.components.SnackCard
-import com.example.cinetix.core.network.SupabaseClientModule
+import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.extendedColors
+import com.example.cinetix.core.utils.ErrorContext
 import com.example.cinetix.core.utils.QrCodeGenerator
+import com.example.cinetix.core.utils.toUserFriendlyMessage
+import com.example.cinetix.data.api.PaymentRecordDto
 import com.example.cinetix.data.api.SnackOrderDto
-import com.example.cinetix.data.repository.MockDataRepository
 import com.example.cinetix.domain.model.SnackOrderItem
+import com.example.cinetix.domain.model.TicketStatus
+import com.example.cinetix.domain.model.User
+import com.example.cinetix.presentation.booking.ChapaPaymentScreen
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 
 @Composable
 fun SnackCartScreen(
     initialCartItems: Map<String, Int>,
+    deliveryOption: String = "counter",
+    currentUser: User? = null,
     onViewTicketsClick: () -> Unit,
     onContinueShoppingClick: () -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sharedCartQuantities: SnapshotStateMap<String, Int>? = null
 ) {
     val extendedColors = MaterialTheme.extendedColors
     val coroutineScope = rememberCoroutineScope()
+    val movieRepository = CineTixContainer.movieRepository
+    val paymentRepository = CineTixContainer.paymentRepository
 
-    val liveSnacks by MockDataRepository.snacksFlow.collectAsStateWithLifecycle()
-    val snacksSource = if (liveSnacks.isNotEmpty()) liveSnacks else MockDataRepository.sampleSnacks
+    val snacksSource by movieRepository.snacks.collectAsStateWithLifecycle()
+    val userTickets by movieRepository.userTickets.collectAsStateWithLifecycle()
+    val linkedTicket = remember(userTickets) {
+        userTickets.firstOrNull { it.status == TicketStatus.UPCOMING }
+    }
 
-    val cartQuantities = remember(initialCartItems) {
+    val cartQuantities = sharedCartQuantities ?: remember(initialCartItems) {
         mutableStateMapOf<String, Int>().apply {
             putAll(initialCartItems)
         }
     }
 
-    var currentViewMode by remember { mutableStateOf("cart") } // "cart" or "confirm"
-    var isProcessingPayment by remember { mutableStateOf(false) }
+    var isConfirmed by remember { mutableStateOf(false) }
+    var isInitiatingPayment by remember { mutableStateOf(false) }
+    var paymentError by remember { mutableStateOf<String?>(null) }
+    var activeChapaUrl by remember { mutableStateOf<String?>(null) }
 
     val selectedSnacksList = cartQuantities.entries.mapNotNull { (id, qty) ->
-        val snack = snacksSource.firstOrNull { it.id == id } ?: MockDataRepository.sampleSnacks.firstOrNull { it.id == id }
+        val snack = snacksSource.firstOrNull { it.id == id }
         if (snack != null && qty > 0) snack to qty else null
     }
 
@@ -97,57 +111,136 @@ fun SnackCartScreen(
 
     val orderRef = remember { "SNK-${(10000..99999).random()}" }
     val orderNumber = "#" + orderRef.takeLast(3)
-    val linkedBookingRef = "CTX-84920"
+    val effectiveDeliveryLabel = if (deliveryOption == "seat" && linkedTicket != null) {
+        "Express Seat Delivery"
+    } else {
+        "Counter Pickup"
+    }
 
-    fun handleConfirmOrder() {
-        isProcessingPayment = true
-        coroutineScope.launch {
-            // Chapa Payment simulation
-            delay(1200)
-            isProcessingPayment = false
-
-            // Attach purchased snacks to ticket in repository
-            val snackOrderItems = selectedSnacksList.map { (snack, qty) -> SnackOrderItem(snack, qty) }
-            MockDataRepository.attachSnacksToBookingRef(linkedBookingRef, snackOrderItems)
-
-            // Sync to Supabase 'snack_orders' table for Admin visibility
-            val orderId = "ord_" + UUID.randomUUID().toString().take(8)
-            val itemsSummary = selectedSnacksList.joinToString(", ") { (snack, qty) -> "${qty}x ${snack.name}" }
-            val authUser = SupabaseClientModule.client.auth.currentUserOrNull()
-
-            try {
-                val snackOrderDto = SnackOrderDto(
-                    id = orderId,
-                    orderReference = orderRef,
-                    userId = authUser?.id,
-                    bookingReference = null,
-                    itemsSummary = itemsSummary,
-                    totalPriceEtb = totalAmountEtb,
-                    status = "PENDING"
-                )
-                SupabaseClientModule.client.from("snack_orders").insert(snackOrderDto)
-                Log.d("SnackCart", "Snack order successfully inserted into Supabase: $orderRef")
-            } catch (e: Exception) {
-                Log.e("SnackCart", "Error inserting snack_order into Supabase: ${e.message}", e)
-                try {
-                    val fallbackSnackOrderDto = SnackOrderDto(
-                        id = orderId,
-                        orderReference = orderRef,
-                        userId = null,
-                        bookingReference = null,
-                        itemsSummary = itemsSummary,
-                        totalPriceEtb = totalAmountEtb,
-                        status = "PENDING"
-                    )
-                    SupabaseClientModule.client.from("snack_orders").insert(fallbackSnackOrderDto)
-                } catch (e2: Exception) {
-                    Log.e("SnackCart", "Fallback snack_order insert notice: ${e2.message}")
-                }
-            }
-
-            // Switch view to confirmed state
-            currentViewMode = "confirm"
+    fun startChapaCheckout() {
+        if (isInitiatingPayment || totalItemCount == 0) return
+        val authUser = CineTixContainer.supabaseClient.auth.currentUserOrNull()
+        if (authUser == null) {
+            paymentError = "Please sign in to place a snack order."
+            return
         }
+
+        isInitiatingPayment = true
+        paymentError = null
+        val userEmail = currentUser?.phoneOrEmail ?: authUser.email ?: "customer@cinetix.app"
+        val userName = currentUser?.fullName ?: "Customer"
+
+        coroutineScope.launch {
+            paymentRepository.initializeChapaPayment(
+                amountEtb = totalAmountEtb,
+                email = userEmail,
+                fullName = userName,
+                txRef = orderRef
+            ).fold(
+                onSuccess = { url ->
+                    isInitiatingPayment = false
+                    activeChapaUrl = url
+                },
+                onFailure = { err ->
+                    isInitiatingPayment = false
+                    paymentError = err.toUserFriendlyMessage(
+                        ErrorContext.PAYMENT,
+                        "Unable to connect to Chapa checkout. Please try again."
+                    )
+                }
+            )
+        }
+    }
+
+    suspend fun verifyAndSaveSnackOrder(): Result<Unit> {
+        val verifyResult = paymentRepository.verifyChapaPayment(orderRef)
+        if (verifyResult.isFailure) {
+            val friendlyMsg = verifyResult.exceptionOrNull()?.toUserFriendlyMessage(
+                ErrorContext.PAYMENT,
+                "Payment verification failed. Please complete payment and try again."
+            ) ?: "Payment verification failed."
+            return Result.failure(IllegalStateException(friendlyMsg))
+        }
+
+        val chapaRef = verifyResult.getOrNull()
+        val authUser = CineTixContainer.supabaseClient.auth.currentUserOrNull()
+            ?: return Result.failure(IllegalStateException("Please sign in to complete your order."))
+
+        val orderId = "ord_" + UUID.randomUUID().toString().take(8)
+        val itemsSummary = selectedSnacksList.joinToString(", ") { (snack, qty) -> "${qty}x ${snack.name}" }
+        val snackOrderItems = selectedSnacksList.map { (snack, qty) -> SnackOrderItem(snack, qty) }
+
+        val snackOrderDto = SnackOrderDto(
+            id = orderId,
+            orderReference = orderRef,
+            userId = authUser.id,
+            bookingReference = linkedTicket?.bookingReference,
+            itemsSummary = itemsSummary,
+            totalPriceEtb = totalAmountEtb,
+            status = "PENDING"
+        )
+        try {
+            CineTixContainer.supabaseClient.from("snack_orders").upsert(snackOrderDto) {
+                onConflict = "order_reference"
+            }
+        } catch (e: Exception) {
+            Log.e("SnackCart", "Error saving snack order: ${e.message}", e)
+            return Result.failure(
+                IllegalStateException(
+                    e.toUserFriendlyMessage(
+                        ErrorContext.PAYMENT,
+                        "Payment succeeded, but we could not save your snack order right now. Please try verifying again."
+                    )
+                )
+            )
+        }
+
+        if (linkedTicket != null) {
+            movieRepository.attachSnacksToBookingRef(linkedTicket.bookingReference, snackOrderItems)
+            try {
+                val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                CineTixContainer.supabaseClient.from("payments").upsert(
+                    PaymentRecordDto(
+                        bookingReference = linkedTicket.bookingReference,
+                        chapaTxRef = orderRef,
+                        amountEtb = totalAmountEtb,
+                        currency = "ETB",
+                        paymentMethod = "CHAPA",
+                        status = "SUCCESS",
+                        chapaReference = chapaRef ?: orderRef,
+                        paidAt = isoFormat.format(Date())
+                    )
+                ) {
+                    onConflict = "chapa_tx_ref"
+                }
+            } catch (e: Exception) {
+                Log.w("SnackCart", "Payment log notice for snack order: ${e.message}")
+            }
+        }
+
+        movieRepository.addNotification(
+            title = "Snack Order Confirmed",
+            message = "Order $orderRef ($itemsSummary) has been received.",
+            type = "SNACK",
+            referenceId = orderRef
+        )
+
+        activeChapaUrl = null
+        cartQuantities.clear()
+        isConfirmed = true
+        return Result.success(Unit)
+    }
+
+    if (activeChapaUrl != null) {
+        ChapaPaymentScreen(
+            checkoutUrl = activeChapaUrl.orEmpty(),
+            onVerifyAndComplete = { verifyAndSaveSnackOrder() },
+            onBackClick = { activeChapaUrl = null },
+            modifier = modifier
+        )
+        return
     }
 
     Column(
@@ -164,94 +257,23 @@ fun SnackCartScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                CineTixIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    onClick = onBackClick,
-                    contentDescription = "Back"
-                )
+            CineTixIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                onClick = onBackClick,
+                contentDescription = "Back"
+            )
 
-                Text(
-                    text = if (currentViewMode == "cart") "Snack Cart" else "Order Confirmed",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
+            Text(
+                text = if (!isConfirmed) "Snack Cart" else "Order Confirmed",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
+            )
 
-            // View State Switcher Pill (Cart vs Confirmed Preview)
-            Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, extendedColors.border, CircleShape)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (currentViewMode == "cart") extendedColors.goldPrimary else MaterialTheme.colorScheme.surface)
-                        .clickable { currentViewMode = "cart" }
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Cart",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (currentViewMode == "cart") MaterialTheme.colorScheme.onPrimary else extendedColors.onSurfaceMuted
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (currentViewMode == "confirm") extendedColors.goldPrimary else MaterialTheme.colorScheme.surface)
-                        .clickable { currentViewMode = "confirm" }
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Confirmed",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (currentViewMode == "confirm") MaterialTheme.colorScheme.onPrimary else extendedColors.onSurfaceMuted
-                    )
-                }
-            }
+            Spacer(modifier = Modifier.size(40.dp))
         }
 
-        // Processing / Loading State overlay
-        if (isProcessingPayment) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 40.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                CircularProgressIndicator(
-                    color = extendedColors.goldPrimary,
-                    modifier = Modifier.size(48.dp)
-                )
-
-                Text(
-                    text = "Connecting to Chapa Payment Gateway...",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-
-                Text(
-                    text = "Processing ${totalAmountEtb.toInt()} ETB for your snack order.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = extendedColors.onSurfaceMuted
-                )
-            }
-        } else if (currentViewMode == "cart") {
+        if (!isConfirmed) {
             // ==================== CART VIEW ====================
-
-            // Your Items Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -269,7 +291,6 @@ fun SnackCartScreen(
                 )
             }
 
-            // Items List
             if (selectedSnacksList.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -303,7 +324,7 @@ fun SnackCartScreen(
                 }
             }
 
-            // Linked Movie Ticket Card (Connected to Existing Movie Ticket)
+            // Linked Movie Ticket / Pickup Details Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -319,22 +340,24 @@ fun SnackCartScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Linked Movie Ticket",
+                        text = if (linkedTicket != null) "Linked Movie Ticket" else "Pickup Details",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = linkedBookingRef,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = extendedColors.goldPrimary
-                        )
+                    if (linkedTicket != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = linkedTicket.bookingReference,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = extendedColors.goldPrimary
+                            )
+                        }
                     }
                 }
 
@@ -345,69 +368,76 @@ fun SnackCartScreen(
                         .background(extendedColors.border)
                 )
 
-                // 2x2 Metadata Grid
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Selected Cinema",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = extendedColors.onSurfaceMuted
-                            )
-                            Text(
-                                text = "Edna Mall Cinema · Bole",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                if (linkedTicket != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Selected Cinema",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extendedColors.onSurfaceMuted
+                                )
+                                Text(
+                                    text = "${linkedTicket.cinemaName} · ${linkedTicket.cinemaLocation}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Showtime",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extendedColors.onSurfaceMuted
+                                )
+                                Text(
+                                    text = "${linkedTicket.date} · ${linkedTicket.time}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Showtime",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = extendedColors.onSurfaceMuted
-                            )
-                            Text(
-                                text = "Sat, Dec 5 · 17:45",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Booking Reference",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extendedColors.onSurfaceMuted
+                                )
+                                Text(
+                                    text = "${linkedTicket.bookingReference} (${linkedTicket.seatsSummary})",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "F&B Delivery Method",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extendedColors.onSurfaceMuted
+                                )
+                                Text(
+                                    text = effectiveDeliveryLabel,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = extendedColors.goldPrimary
+                                )
+                            }
                         }
                     }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Booking Reference",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = extendedColors.onSurfaceMuted
-                            )
-                            Text(
-                                text = "$linkedBookingRef (F4, F5)",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "F&B Delivery Method",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = extendedColors.onSurfaceMuted
-                            )
-                            Text(
-                                text = "Express Seat Delivery",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = extendedColors.goldPrimary
-                            )
-                        }
-                    }
+                } else {
+                    Text(
+                        text = "No active movie ticket linked. Your order will be prepared for pickup at the cinema snack counter.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extendedColors.onSurfaceMuted
+                    )
                 }
             }
 
@@ -468,17 +498,30 @@ fun SnackCartScreen(
                 }
             }
 
+            if (!paymentError.isNullOrBlank()) {
+                Text(
+                    text = paymentError.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extendedColors.error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(extendedColors.error.copy(alpha = 0.12f))
+                        .border(1.dp, extendedColors.error.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                        .padding(12.dp)
+                )
+            }
+
             // Checkout Action Button
             PrimaryButton(
                 text = "Pay ${totalAmountEtb.toInt()} ETB via Chapa",
-                onClick = { handleConfirmOrder() },
-                enabled = totalItemCount > 0,
+                onClick = { startChapaCheckout() },
+                enabled = totalItemCount > 0 && !isInitiatingPayment,
+                isLoading = isInitiatingPayment,
                 modifier = Modifier.fillMaxWidth()
             )
         } else {
             // ==================== CONFIRMED VIEW ====================
-
-            // Big Success Header
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -516,8 +559,17 @@ fun SnackCartScreen(
                 )
             }
 
-            // Digital QR Voucher Card
-            val qrBitmap = remember(orderRef) { QrCodeGenerator.generateCleanQrCode("CINETIX_SNACK:$orderRef", 512) }
+            val itemsLine = selectedSnacksList.joinToString(", ") { (snack, qty) -> "${qty}x ${snack.name}" }
+            val qrPayload = """
+                CINETIX SNACK VOUCHER
+                Order: $orderRef ($orderNumber)
+                Booking: ${linkedTicket?.bookingReference ?: "Counter Pickup"}
+                Cinema: ${linkedTicket?.cinemaName ?: "Cinema Snack Counter"}
+                Delivery: $effectiveDeliveryLabel
+                Items: $itemsLine
+                Total Paid: ${totalAmountEtb.toInt()} ETB
+            """.trimIndent()
+            val qrBitmap = remember(qrPayload) { QrCodeGenerator.generateCleanQrCode(qrPayload, 512) }
 
             Column(
                 modifier = Modifier
@@ -558,14 +610,13 @@ fun SnackCartScreen(
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "READY AT COUNTER",
+                            text = "SENT TO COUNTER",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = extendedColors.goldPrimary
                         )
                     }
                 }
 
-                // QR Code Image
                 Box(
                     modifier = Modifier
                         .size(180.dp)
@@ -584,19 +635,24 @@ fun SnackCartScreen(
                 }
 
                 Text(
-                    text = "Show this QR code at the Edna Mall Cinema snack counter or to your seat attendant.",
+                    text = if (linkedTicket != null) {
+                        "Show this QR code at the ${linkedTicket.cinemaName} snack counter or to your seat attendant."
+                    } else {
+                        "Show this QR code at the cinema snack counter to collect your order."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = extendedColors.onSurfaceMuted,
                     textAlign = TextAlign.Center
                 )
             }
 
-            // Action Buttons
-            PrimaryButton(
-                text = "View Digital Ticket",
-                onClick = onViewTicketsClick,
-                modifier = Modifier.fillMaxWidth()
-            )
+            if (linkedTicket != null) {
+                PrimaryButton(
+                    text = "View Digital Ticket",
+                    onClick = onViewTicketsClick,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             Box(
                 modifier = Modifier

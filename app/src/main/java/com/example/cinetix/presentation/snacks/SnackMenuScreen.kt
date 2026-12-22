@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,31 +52,40 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cinetix.core.components.SnackCard
+import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.extendedColors
-import com.example.cinetix.data.repository.MockDataRepository
 import com.example.cinetix.domain.model.Snack
+import com.example.cinetix.domain.model.TicketStatus
 
 @Composable
 fun SnackMenuScreen(
-    onNavigateCart: (Map<String, Int>) -> Unit,
-    modifier: Modifier = Modifier
+    onNavigateCart: (Map<String, Int>, String) -> Unit,
+    modifier: Modifier = Modifier,
+    cartQuantities: SnapshotStateMap<String, Int> = remember { mutableStateMapOf() },
+    selectedOrderOption: String = "counter",
+    onOrderOptionChange: (String) -> Unit = {}
 ) {
     val extendedColors = MaterialTheme.extendedColors
-    val liveSnacks by MockDataRepository.snacksFlow.collectAsStateWithLifecycle()
+    val movieRepository = CineTixContainer.movieRepository
+    val snacksList by movieRepository.snacks.collectAsStateWithLifecycle()
+    val userTickets by movieRepository.userTickets.collectAsStateWithLifecycle()
+    val activeTicket = remember(userTickets) {
+        userTickets.firstOrNull { it.status == TicketStatus.UPCOMING }
+    }
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
-    var selectedOrderOption by remember { mutableStateOf("counter") } // "counter" or "seat"
+    var localOrderOption by remember(selectedOrderOption) { mutableStateOf(selectedOrderOption) }
 
-    // Cart starts empty - items added dynamically by user
-    val cartQuantities = remember { mutableStateMapOf<String, Int>() }
+    val categories = remember(snacksList) {
+        val dynamicCats = snacksList.map { it.category.trim() }.filter { it.isNotBlank() }.distinct()
+        val defaults = if (dynamicCats.isNotEmpty()) dynamicCats else listOf("Popcorn", "Beverages", "Combos", "Sweets")
+        listOf("All") + defaults
+    }
 
-    val categories = listOf("All", "Popcorn", "Drinks", "Combos", "Fast Food", "Ethiopian Snacks")
-
-    val snacksList = if (liveSnacks.isNotEmpty()) liveSnacks else MockDataRepository.sampleSnacks
     val filteredSnacks = remember(selectedCategory, searchQuery, snacksList) {
         snacksList.filter { snack ->
-            val matchesCat = selectedCategory == "All" || snack.category == selectedCategory
+            val matchesCat = selectedCategory == "All" || snack.category.equals(selectedCategory, ignoreCase = true)
             val matchesQuery = searchQuery.isBlank() ||
                     snack.name.contains(searchQuery, ignoreCase = true) ||
                     snack.description.contains(searchQuery, ignoreCase = true)
@@ -85,7 +95,7 @@ fun SnackMenuScreen(
 
     val totalItemCount = cartQuantities.values.sum()
     val cartItemsList = cartQuantities.entries.mapNotNull { (id, qty) ->
-        val snack = MockDataRepository.sampleSnacks.firstOrNull { it.id == id }
+        val snack = snacksList.firstOrNull { it.id == id }
         if (snack != null && qty > 0) snack to qty else null
     }
     val totalAmountEtb = cartItemsList.sumOf { (snack, qty) -> snack.priceEtb * qty }
@@ -112,38 +122,18 @@ fun SnackMenuScreen(
 
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surface)
                         .border(1.dp, extendedColors.border, CircleShape)
-                        .clickable { onNavigateCart(cartQuantities.toMap()) },
+                        .clickable { onNavigateCart(cartQuantities.toMap(), localOrderOption) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.ShoppingCart,
-                        contentDescription = "Cart",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
+                    Text(
+                        text = if (totalItemCount > 0) "$totalItemCount in cart" else "View Cart",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = extendedColors.goldPrimary
                     )
-
-                    if (totalItemCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(extendedColors.goldPrimary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = totalItemCount.toString(),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -257,7 +247,7 @@ fun SnackMenuScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // Option 1: Collect at Counter
-                    val isCounter = selectedOrderOption == "counter"
+                    val isCounter = localOrderOption == "counter"
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -268,7 +258,10 @@ fun SnackMenuScreen(
                                 if (isCounter) extendedColors.goldPrimary else extendedColors.border,
                                 RoundedCornerShape(12.dp)
                             )
-                            .clickable { selectedOrderOption = "counter" }
+                            .clickable {
+                                localOrderOption = "counter"
+                                onOrderOptionChange("counter")
+                            }
                             .padding(14.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -284,7 +277,7 @@ fun SnackMenuScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Edna Mall Lobby",
+                                text = activeTicket?.cinemaName ?: "Cinema Snack Counter",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = extendedColors.onSurfaceMuted
                             )
@@ -292,18 +285,22 @@ fun SnackMenuScreen(
                     }
 
                     // Option 2: Deliver to Seat
-                    val isSeat = selectedOrderOption == "seat"
+                    val isSeat = localOrderOption == "seat"
+                    val canDeliverToSeat = activeTicket != null
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.surface)
                             .border(
-                                1.dp,
+                                if (isSeat) 2.dp else 1.dp,
                                 if (isSeat) extendedColors.goldPrimary else extendedColors.border,
                                 RoundedCornerShape(12.dp)
                             )
-                            .clickable { selectedOrderOption = "seat" }
+                            .clickable(enabled = canDeliverToSeat) {
+                                localOrderOption = "seat"
+                                onOrderOptionChange("seat")
+                            }
                             .padding(14.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -316,10 +313,10 @@ fun SnackMenuScreen(
                             Text(
                                 text = "Deliver to Seat",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = if (canDeliverToSeat) MaterialTheme.colorScheme.onSurface else extendedColors.onSurfaceMuted
                             )
                             Text(
-                                text = "Hall 2 · F4, F5",
+                                text = activeTicket?.let { "${it.hall} · ${it.seatsSummary}" } ?: "Requires active ticket",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = extendedColors.onSurfaceMuted
                             )
@@ -487,7 +484,7 @@ fun SnackMenuScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(extendedColors.goldPrimary)
-                            .clickable { onNavigateCart(cartQuantities.toMap()) }
+                            .clickable { onNavigateCart(cartQuantities.toMap(), selectedOrderOption) }
                             .padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center
                     ) {
