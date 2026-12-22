@@ -4,9 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.cinetix.core.datastore.UserPreferences
-import com.example.cinetix.core.network.SupabaseClientModule
-import com.example.cinetix.data.repository.SupabaseUserRepositoryImpl
+import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.data.repository.UserBookingStats
 import com.example.cinetix.data.repository.UserRepository
 import com.example.cinetix.domain.model.User
@@ -69,9 +67,7 @@ class ProfileViewModel(
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val userPrefs = UserPreferences(context.applicationContext)
-            val repo = SupabaseUserRepositoryImpl(SupabaseClientModule.client, userPrefs)
-            return ProfileViewModel(repo) as T
+            return ProfileViewModel(CineTixContainer.userRepository(context)) as T
         }
     }
 }

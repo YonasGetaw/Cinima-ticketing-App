@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.EventSeat
@@ -42,11 +43,9 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -56,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,18 +68,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.components.CineTixLogo
+import com.example.cinetix.core.datastore.UserPreferences
+import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.AppLanguage
 import com.example.cinetix.core.theme.AppThemeMode
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.core.theme.l10n
-import com.example.cinetix.data.repository.MockDataRepository
+import com.example.cinetix.domain.model.Movie
 import com.example.cinetix.domain.model.TicketStatus
 import com.example.cinetix.domain.model.User
+import kotlinx.coroutines.launch
 
 @Composable
 fun ProfileScreen(
@@ -93,21 +97,23 @@ fun ProfileScreen(
     onNavigateSnacks: () -> Unit,
     onNavigateNotifications: () -> Unit,
     onNavigateSettings: () -> Unit,
+    onMovieClick: (Movie) -> Unit = {},
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory(LocalContext.current))
 ) {
     val context = LocalContext.current
     val extendedColors = MaterialTheme.extendedColors
+    val coroutineScope = rememberCoroutineScope()
 
     val liveProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val liveStats by viewModel.bookingStats.collectAsStateWithLifecycle()
 
     val activeUser = liveProfile ?: currentUser ?: User(
-        id = "usr_guest",
+        id = "",
         fullName = "Guest User",
-        phoneOrEmail = "0954447749",
-        rewardPoints = 100
+        phoneOrEmail = "",
+        rewardPoints = 0
     )
 
     LaunchedEffect(currentUser?.id) {
@@ -116,7 +122,11 @@ fun ProfileScreen(
         }
     }
 
-    val userTickets by MockDataRepository.userTickets.collectAsStateWithLifecycle()
+    val movieRepository = CineTixContainer.movieRepository
+    val userPreferences = remember { UserPreferences(context.applicationContext) }
+    val favoriteMovieIds by userPreferences.favoriteMovieIds.collectAsState(initial = emptySet())
+    val userTickets by movieRepository.userTickets.collectAsStateWithLifecycle()
+    val liveMovies by movieRepository.movies.collectAsStateWithLifecycle()
     val totalBookingsCount = if (liveStats.totalBookings > 0) liveStats.totalBookings else userTickets.size
     val upcomingCount = if (liveStats.upcomingMovies > 0) liveStats.upcomingMovies else userTickets.count { it.status == TicketStatus.UPCOMING }
     val watchedCount = if (liveStats.moviesWatched > 0) liveStats.moviesWatched else userTickets.count { it.status == TicketStatus.USED }
@@ -207,7 +217,7 @@ fun ProfileScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (activeUser.phoneOrEmail.isNotBlank()) activeUser.phoneOrEmail else "0954447749",
+                        text = activeUser.phoneOrEmail.ifBlank { "No contact info" },
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         color = extendedColors.goldPrimary,
                         maxLines = 1,
@@ -274,110 +284,6 @@ fun ProfileScreen(
             )
         }
 
-        // Appearance Settings Segmented Selector Card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, extendedColors.border, RoundedCornerShape(14.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Palette,
-                    contentDescription = null,
-                    tint = extendedColors.goldPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    text = l10n("appearance"),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            // 3 Segmented Pill Selector
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .border(1.dp, extendedColors.border, RoundedCornerShape(10.dp))
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                SegmentedPillButton(
-                    title = l10n("dark_mode"),
-                    isSelected = currentTheme == AppThemeMode.DARK,
-                    onClick = { onThemeChange(AppThemeMode.DARK) },
-                    modifier = Modifier.weight(1f)
-                )
-                SegmentedPillButton(
-                    title = l10n("light_mode"),
-                    isSelected = currentTheme == AppThemeMode.LIGHT,
-                    onClick = { onThemeChange(AppThemeMode.LIGHT) },
-                    modifier = Modifier.weight(1f)
-                )
-                SegmentedPillButton(
-                    title = l10n("system_default"),
-                    isSelected = currentTheme == AppThemeMode.SYSTEM,
-                    onClick = { onThemeChange(AppThemeMode.SYSTEM) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // Language Settings Segmented Selector Card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, extendedColors.border, RoundedCornerShape(14.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Translate,
-                    contentDescription = null,
-                    tint = extendedColors.goldPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    text = l10n("language"),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SegmentedPillButton(
-                    title = l10n("english"),
-                    isSelected = currentLanguage == AppLanguage.ENGLISH,
-                    onClick = { onLanguageChange(AppLanguage.ENGLISH) },
-                    modifier = Modifier.weight(1f)
-                )
-                SegmentedPillButton(
-                    title = l10n("amharic"),
-                    isSelected = currentLanguage == AppLanguage.AMHARIC,
-                    onClick = { onLanguageChange(AppLanguage.AMHARIC) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
         // Account Menu Card List
         Column(
             modifier = Modifier
@@ -431,7 +337,8 @@ fun ProfileScreen(
             MenuDivider()
             MenuRowItem(
                 icon = Icons.Default.Language,
-                title = l10n("language_settings"),
+                title = l10n("settings"),
+                subtitle = "Theme, language & security",
                 onClick = onNavigateSettings
             )
             MenuDivider()
@@ -484,7 +391,7 @@ fun ProfileScreen(
     // 1. Edit Profile Dialog
     if (showEditProfileDialog) {
         var editedName by remember { mutableStateOf(activeUser.fullName) }
-        var editedPhone by remember { mutableStateOf(if (activeUser.phoneOrEmail.isNotBlank()) activeUser.phoneOrEmail else "0954447749") }
+        var editedPhone by remember { mutableStateOf(activeUser.phoneOrEmail) }
         var editedAvatarUrl by remember { mutableStateOf(activeUser.avatarUrl ?: "") }
 
         val imagePickerLauncher = rememberLauncherForActivityResult(
@@ -713,7 +620,7 @@ fun ProfileScreen(
 
     // 2. Favorite Movies Dialog
     if (showFavoriteMoviesDialog) {
-        val favoriteMovies = MockDataRepository.sampleMovies
+        val favoriteMovies = liveMovies.filter { it.id in favoriteMovieIds }
 
         Dialog(onDismissRequest = { showFavoriteMoviesDialog = false }) {
             Column(
@@ -768,6 +675,13 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.verticalScroll(rememberScrollState())
                 ) {
+                    if (favoriteMovies.isEmpty()) {
+                        Text(
+                            text = "No favorite movies yet. Tap the bookmark icon on any movie to save it here.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = extendedColors.onSurfaceMuted
+                        )
+                    }
                     favoriteMovies.forEach { movie ->
                         Row(
                             modifier = Modifier
@@ -775,8 +689,12 @@ fun ProfileScreen(
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .border(1.dp, extendedColors.border, RoundedCornerShape(12.dp))
+                                .clickable {
+                                    showFavoriteMoviesDialog = false
+                                    onMovieClick(movie)
+                                }
                                 .padding(10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AsyncImage(
@@ -812,14 +730,36 @@ fun ProfileScreen(
                                     .background(extendedColors.goldPrimary)
                                     .clickable {
                                         showFavoriteMoviesDialog = false
-                                        onNavigateBookings()
+                                        onMovieClick(movie)
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = "Book",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, extendedColors.border, CircleShape)
+                                    .clickable {
+                                        coroutineScope.launch {
+                                            userPreferences.toggleFavoriteMovie(movie.id)
+                                            movieRepository.syncFavoriteMovie(movie.id, false)
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = "Remove favorite",
+                                    tint = extendedColors.error,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
@@ -878,8 +818,8 @@ fun ProfileScreen(
                     )
                     PaymentMethodCard(
                         title = "Telebirr Mobile Wallet",
-                        subtitle = "Linked: +251 91 **** 4567",
-                        badge = "CONNECTED",
+                        subtitle = "Available via Chapa Checkout",
+                        badge = "AVAILABLE",
                         isDefault = false
                     )
                     PaymentMethodCard(
@@ -1047,36 +987,6 @@ private fun StatCard(
             color = extendedColors.onSurfaceMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun SegmentedPillButton(
-    title: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val extendedColors = MaterialTheme.extendedColors
-    val bg = if (isSelected) extendedColors.goldPrimary else MaterialTheme.colorScheme.surfaceVariant
-    val fg = if (isSelected) MaterialTheme.colorScheme.onPrimary else extendedColors.onSurfaceMuted
-
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(bg)
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-            ),
-            color = fg,
-            maxLines = 1
         )
     }
 }
