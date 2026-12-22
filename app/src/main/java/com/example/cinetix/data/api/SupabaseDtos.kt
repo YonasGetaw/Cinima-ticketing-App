@@ -13,12 +13,19 @@ data class ProfileDto(
 )
 
 @Serializable
+data class CastMemberDto(
+    @SerialName("name") val name: String? = null,
+    @SerialName("imageUrl") val imageUrl: String? = null
+)
+
+@Serializable
 data class MovieDto(
     @SerialName("id") val id: String? = null,
     @SerialName("title") val title: String? = null,
     @SerialName("title_amharic") val titleAmharic: String? = null,
     @SerialName("subtitle") val subtitle: String? = null,
     @SerialName("production") val production: String? = null,
+    @SerialName("casts") val casts: List<CastMemberDto>? = null,
     @SerialName("genre") val genre: String? = null,
     @SerialName("category") val category: String? = null,
     @SerialName("rating") val rating: Double? = null,
@@ -30,7 +37,9 @@ data class MovieDto(
     @SerialName("poster_url") val posterUrl: String? = null,
     @SerialName("backdrop_url") val backdropUrl: String? = null,
     @SerialName("trailer_url") val trailerUrl: String? = null,
-    @SerialName("is_featured") val isFeatured: Boolean? = null
+    @SerialName("is_featured") val isFeatured: Boolean? = null,
+    @SerialName("is_now_showing") val isNowShowing: Boolean? = null,
+    @SerialName("is_coming_soon") val isComingSoon: Boolean? = null
 )
 
 @Serializable
@@ -85,7 +94,9 @@ data class PaymentRecordDto(
     @SerialName("amount_etb") val amountEtb: Double? = null,
     @SerialName("currency") val currency: String? = "ETB",
     @SerialName("payment_method") val paymentMethod: String? = "CHAPA",
-    @SerialName("status") val status: String? = "SUCCESS"
+    @SerialName("status") val status: String? = "SUCCESS",
+    @SerialName("chapa_reference") val chapaReference: String? = null,
+    @SerialName("paid_at") val paidAt: String? = null
 )
 
 @Serializable
@@ -124,12 +135,24 @@ data class SnackOrderDto(
 )
 
 @Serializable
+data class FavoriteMovieDto(
+    @SerialName("id") val id: String? = null,
+    @SerialName("user_id") val userId: String? = null,
+    @SerialName("movie_id") val movieId: String? = null,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+@Serializable
 data class NotificationDto(
     @SerialName("id") val id: String? = null,
+    @SerialName("user_id") val userId: String? = null,
     @SerialName("title") val title: String? = null,
     @SerialName("message") val message: String? = null,
     @SerialName("target_audience") val targetAudience: String? = null,
-    @SerialName("is_read") val isRead: Boolean? = false
+    @SerialName("type") val type: String? = "GENERAL",
+    @SerialName("reference_id") val referenceId: String? = null,
+    @SerialName("is_read") val isRead: Boolean? = false,
+    @SerialName("created_at") val createdAt: String? = null
 )
 
 @Serializable

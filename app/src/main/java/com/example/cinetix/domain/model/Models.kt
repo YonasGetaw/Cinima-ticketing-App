@@ -2,10 +2,17 @@ package com.example.cinetix.domain.model
 
 import com.example.cinetix.core.components.SeatItem
 
+data class MovieCastMember(
+    val name: String,
+    val imageUrl: String? = null
+)
+
 data class Movie(
     val id: String,
     val title: String,
     val titleAmharic: String? = null,
+    val subtitle: String? = null,
+    val production: String? = null,
     val genre: String,
     val category: String, // "Ethiopian", "Hollywood", "Bollywood", "Action", "Drama", "Comedy", "Romance"
     val rating: Double,
@@ -15,10 +22,13 @@ data class Movie(
     val synopsis: String,
     val director: String,
     val cast: List<String>,
+    val castMembers: List<MovieCastMember> = emptyList(),
     val posterUrl: String,
     val backdropUrl: String,
     val trailerUrl: String? = null,
     val isFeatured: Boolean = false,
+    val isNowShowing: Boolean = true,
+    val isComingSoon: Boolean = false,
     val isFavorite: Boolean = false
 )
 
@@ -103,7 +113,7 @@ data class Ticket(
         get() {
             val titleStr = if (!movieTitleAmharic.isNullOrEmpty()) "$movieTitle ($movieTitleAmharic)" else movieTitle
             val snacksStr = if (purchasedSnacks.isNotEmpty()) {
-                "\nSnacks: " + purchasedSnacks.joinToString(",") { "${it.quantity}x${it.snack.name}" }
+                "\nSnacks: " + purchasedSnacks.joinToString(", ") { "${it.quantity}x ${it.snack.name}" }
             } else ""
             return """
                 CINETIX OFFICIAL TICKET
@@ -161,7 +171,9 @@ data class NotificationItem(
     val title: String,
     val message: String,
     val timestamp: String,
-    val isRead: Boolean = false
+    val isRead: Boolean = false,
+    val type: String = "GENERAL",
+    val referenceId: String? = null
 )
 
 data class MovieReview(
