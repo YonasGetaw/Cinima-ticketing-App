@@ -2,12 +2,15 @@ package com.example.cinetix.data.repository
 
 import android.util.Log
 import com.example.cinetix.core.datastore.UserPreferences
+import com.example.cinetix.core.utils.ErrorContext
+import com.example.cinetix.core.utils.toUserFriendlyMessage
 import com.example.cinetix.data.api.BookingDto
 import com.example.cinetix.data.api.ProfileDto
 import com.example.cinetix.data.api.TicketDto
 import com.example.cinetix.domain.model.User
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.flow.firstOrNull
 
 class SupabaseUserRepositoryImpl(
     private val supabaseClient: SupabaseClient,
@@ -22,11 +25,13 @@ class SupabaseUserRepositoryImpl(
 
             val dto = dtos.firstOrNull()
             if (dto != null) {
+                val localAvatar = userPreferences.userSession.firstOrNull()?.avatarUrl
                 val user = User(
                     id = dto.id,
                     fullName = dto.fullName ?: "CineTix User",
-                    phoneOrEmail = dto.phoneOrEmail ?: "0954447749",
+                    phoneOrEmail = dto.phoneOrEmail ?: "",
                     role = dto.role ?: "CUSTOMER",
+                    avatarUrl = localAvatar,
                     rewardPoints = dto.rewardPoints ?: 100
                 )
                 userPreferences.saveUserSession(user)
@@ -36,7 +41,14 @@ class SupabaseUserRepositoryImpl(
             }
         } catch (e: Exception) {
             Log.e("SupabaseUserRepo", "Error fetching profile from Supabase: ${e.message}", e)
-            Result.failure(e)
+            Result.failure(
+                IllegalStateException(
+                    e.toUserFriendlyMessage(
+                        context = ErrorContext.GENERAL,
+                        fallback = "Unable to load profile details right now."
+                    )
+                )
+            )
         }
     }
 
@@ -73,18 +85,34 @@ class SupabaseUserRepositoryImpl(
                 emptyList()
             }
 
-            val userRefs = bookingDtos.mapNotNull { it.bookingReference }.toSet()
+            val bookingByRef = bookingDtos
+                .mapNotNull { booking ->
+                    booking.bookingReference?.let { ref -> ref to booking }
+                }
+                .toMap()
+            val userRefs = bookingByRef.keys.toList()
 
-            val ticketDtos = try {
-                val allTickets = supabaseClient.from("tickets").select().decodeList<TicketDto>()
-                allTickets.filter { it.bookingReference in userRefs }
-            } catch (_: Exception) {
+            val ticketDtos = if (userRefs.isNotEmpty()) {
+                try {
+                    supabaseClient.from("tickets")
+                        .select { filter { isIn("booking_reference", userRefs) } }
+                        .decodeList<TicketDto>()
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            } else {
                 emptyList()
             }
 
             val totalBookings = bookingDtos.size.coerceAtLeast(ticketDtos.size)
-            val upcoming = ticketDtos.count { it.isValid == true }
-            val watched = ticketDtos.count { it.isValid == false }
+            val upcoming = ticketDtos.count { dto ->
+                val status = dto.bookingReference?.let { bookingByRef[it]?.paymentStatus }?.uppercase() ?: "CONFIRMED"
+                status != "CANCELLED" && status != "REFUNDED" && dto.isValid != false
+            }
+            val watched = ticketDtos.count { dto ->
+                val status = dto.bookingReference?.let { bookingByRef[it]?.paymentStatus }?.uppercase() ?: "CONFIRMED"
+                status != "CANCELLED" && status != "REFUNDED" && dto.isValid == false
+            }
 
             val stats = UserBookingStats(
                 totalBookings = totalBookings,
