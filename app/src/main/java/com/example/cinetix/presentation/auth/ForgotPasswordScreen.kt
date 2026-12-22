@@ -26,14 +26,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.components.CineTixLogo
 import com.example.cinetix.core.components.CineTixTextField
 import com.example.cinetix.core.components.PrimaryButton
+import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.extendedColors
-import kotlinx.coroutines.delay
+import com.example.cinetix.core.utils.ErrorContext
+import com.example.cinetix.core.utils.toUserFriendlyMessage
 import kotlinx.coroutines.launch
 
 @Composable
@@ -42,20 +45,38 @@ fun ForgotPasswordScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val extendedColors = MaterialTheme.extendedColors
     val coroutineScope = rememberCoroutineScope()
+    val authRepository = remember { CineTixContainer.authRepository(context) }
 
     var input by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var isSubmitted by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     fun sendResetLink() {
-        if (input.trim().isEmpty()) return
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) {
+            errorMessage = "Please enter your email address."
+            return
+        }
         isLoading = true
+        errorMessage = null
         coroutineScope.launch {
-            delay(1000)
-            isLoading = false
-            isSubmitted = true
+            authRepository.sendPasswordReset(trimmed).fold(
+                onSuccess = {
+                    isLoading = false
+                    isSubmitted = true
+                },
+                onFailure = { err ->
+                    isLoading = false
+                    errorMessage = err.toUserFriendlyMessage(
+                        ErrorContext.AUTH,
+                        "Unable to send password reset link. Please try again."
+                    )
+                }
+            )
         }
     }
 
@@ -91,7 +112,7 @@ fun ForgotPasswordScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Enter your phone number or email to reset your password.",
+                text = "Enter your email address to receive a password reset link.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = extendedColors.onSurfaceMuted
             )
@@ -116,13 +137,13 @@ fun ForgotPasswordScreen(
                 )
 
                 Text(
-                    text = "Reset Code Sent!",
+                    text = "Reset Link Sent!",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Text(
-                    text = "We sent an OTP verification code to $input.",
+                    text = "Check $input for your Supabase password reset link.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = extendedColors.onSurfaceMuted
                 )
@@ -145,14 +166,23 @@ fun ForgotPasswordScreen(
                 CineTixTextField(
                     value = input,
                     onValueChange = { input = it },
-                    label = "Phone Number or Email",
-                    placeholder = "+251 9XX XXX XXX or user@example.com",
-                    showPhonePrefix = true
+                    label = "Registered Email Address",
+                    placeholder = "user@example.com",
+                    showPhonePrefix = false
                 )
 
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extendedColors.error
+                    )
+                }
+
                 PrimaryButton(
-                    text = "Send Reset Code",
+                    text = "Send Reset Link",
                     onClick = { sendResetLink() },
+                    enabled = !isLoading,
                     isLoading = isLoading
                 )
             }

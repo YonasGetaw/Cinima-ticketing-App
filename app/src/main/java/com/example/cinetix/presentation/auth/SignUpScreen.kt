@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -32,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import com.example.cinetix.core.components.CineTixIconButton
@@ -53,7 +56,9 @@ fun SignUpScreen(
     val extendedColors = MaterialTheme.extendedColors
 
     var fullName by remember { mutableStateOf("") }
-    var phoneNumber by remember { mutableStateOf("") }
+    var useEmailAuth by remember { mutableStateOf(true) }
+    var emailInput by remember { mutableStateOf("") }
+    var phoneInput by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var acceptTerms by remember { mutableStateOf(true) }
@@ -76,13 +81,21 @@ fun SignUpScreen(
 
     fun validateAndRegister() {
         errorMessage = null
+        val identifier = (if (useEmailAuth) emailInput else phoneInput).trim()
         if (fullName.trim().isEmpty()) {
             errorMessage = "Please enter your full name."
             return
         }
-        if (phoneNumber.trim().isEmpty()) {
-            errorMessage = "Please enter your Ethiopian phone number."
-            return
+        if (useEmailAuth) {
+            if (identifier.isEmpty() || !identifier.contains("@")) {
+                errorMessage = "Please enter a valid email address."
+                return
+            }
+        } else {
+            if (identifier.isEmpty()) {
+                errorMessage = "Please enter your phone number."
+                return
+            }
         }
         if (password.length < 6) {
             errorMessage = "Password must be at least 6 characters."
@@ -97,7 +110,7 @@ fun SignUpScreen(
             return
         }
 
-        onSignUpClick(fullName.trim(), phoneNumber.trim(), password)
+        onSignUpClick(fullName.trim(), identifier, password)
     }
 
     Column(
@@ -180,13 +193,57 @@ fun SignUpScreen(
                 placeholder = "Abebe Bikila"
             )
 
-            CineTixTextField(
-                value = phoneNumber,
-                onValueChange = { phoneNumber = it },
-                label = "Ethiopian Phone Number",
-                placeholder = "9XX XXX XXX",
-                showPhonePrefix = true
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(extendedColors.surfaceSecondary)
+                    .border(1.dp, extendedColors.border, RoundedCornerShape(10.dp))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf(true to "Email", false to "Phone Number").forEach { (isEmailOption, title) ->
+                    val selected = useEmailAuth == isEmailOption
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) extendedColors.goldPrimary else extendedColors.surfaceSecondary)
+                            .clickable {
+                                useEmailAuth = isEmailOption
+                                errorMessage = null
+                            }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else extendedColors.onSurfaceMuted
+                        )
+                    }
+                }
+            }
+
+            if (useEmailAuth) {
+                CineTixTextField(
+                    value = emailInput,
+                    onValueChange = { emailInput = it },
+                    label = "Email Address",
+                    placeholder = "name@example.com",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                )
+            } else {
+                CineTixTextField(
+                    value = phoneInput,
+                    onValueChange = { phoneInput = it },
+                    label = "Phone Number",
+                    placeholder = "0911 234 567",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                )
+            }
 
             CineTixTextField(
                 value = password,

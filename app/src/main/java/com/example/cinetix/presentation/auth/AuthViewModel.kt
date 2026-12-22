@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.cinetix.core.utils.ErrorContext
+import com.example.cinetix.core.utils.toUserFriendlyMessage
 import com.example.cinetix.data.repository.AuthRepository
 import com.example.cinetix.domain.model.User
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,7 +50,9 @@ class AuthViewModel(
                     _uiState.value = AuthUiState.Success(user)
                 },
                 onFailure = { error ->
-                    _uiState.value = AuthUiState.Error(error.message ?: "Authentication failed")
+                    _uiState.value = AuthUiState.Error(
+                        error.toUserFriendlyMessage(ErrorContext.AUTH, "Authentication failed. Please check your details and try again.")
+                    )
                 }
             )
         }
@@ -63,7 +67,9 @@ class AuthViewModel(
                     _uiState.value = AuthUiState.Success(user)
                 },
                 onFailure = { error ->
-                    _uiState.value = AuthUiState.Error(error.message ?: "Registration failed")
+                    _uiState.value = AuthUiState.Error(
+                        error.toUserFriendlyMessage(ErrorContext.AUTH, "Registration failed. Please check your details and try again.")
+                    )
                 }
             )
         }
@@ -78,7 +84,9 @@ class AuthViewModel(
                     _uiState.value = AuthUiState.Success(user)
                 },
                 onFailure = { error ->
-                    _uiState.value = AuthUiState.Error(error.message ?: "Google Sign-In failed")
+                    _uiState.value = AuthUiState.Error(
+                        error.toUserFriendlyMessage(ErrorContext.AUTH, "Google Sign-In failed. Please try again.")
+                    )
                 }
             )
         }
@@ -93,7 +101,9 @@ class AuthViewModel(
                     _uiState.value = AuthUiState.Success(user)
                 },
                 onFailure = { error ->
-                    _uiState.value = AuthUiState.Error(error.message ?: "Google Sign-In failed")
+                    _uiState.value = AuthUiState.Error(
+                        error.toUserFriendlyMessage(ErrorContext.AUTH, "Google Sign-In failed. Please try again.")
+                    )
                 }
             )
         }

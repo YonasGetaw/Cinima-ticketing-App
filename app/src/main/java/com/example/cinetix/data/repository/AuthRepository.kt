@@ -11,5 +11,7 @@ interface AuthRepository {
     suspend fun signUp(fullName: String, phoneNumber: String, password: String): Result<User>
     suspend fun loginWithGoogle(context: Context): Result<User>
     suspend fun loginWithGoogleToken(idTokenStr: String, displayName: String? = null, emailOrId: String? = null): Result<User>
+    suspend fun sendPasswordReset(phoneOrEmail: String): Result<Unit>
+    suspend fun changePassword(newPassword: String): Result<Unit>
     suspend fun logout()
 }

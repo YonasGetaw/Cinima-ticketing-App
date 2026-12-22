@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -37,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.cinetix.BuildConfig
 import com.example.cinetix.core.components.CineTixIconButton
@@ -65,7 +68,9 @@ fun LoginScreen(
     val extendedColors = MaterialTheme.extendedColors
     val context = LocalContext.current
 
-    var phoneOrEmail by remember { mutableStateOf("") }
+    var useEmailAuth by remember { mutableStateOf(true) }
+    var emailInput by remember { mutableStateOf("") }
+    var phoneInput by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var rememberMe by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -117,9 +122,17 @@ fun LoginScreen(
 
     fun validateAndSubmit() {
         errorMessage = null
-        val trimmed = phoneOrEmail.trim()
+        val trimmed = (if (useEmailAuth) emailInput else phoneInput).trim()
         if (trimmed.isEmpty() || password.isEmpty()) {
-            errorMessage = "Please enter both phone/email and password."
+            errorMessage = if (useEmailAuth) {
+                "Please enter both email and password."
+            } else {
+                "Please enter both phone number and password."
+            }
+            return
+        }
+        if (useEmailAuth && !trimmed.contains("@")) {
+            errorMessage = "Please enter a valid email address."
             return
         }
         onLoginClick(trimmed, password)
@@ -225,13 +238,57 @@ fun LoginScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            CineTixTextField(
-                value = phoneOrEmail,
-                onValueChange = { phoneOrEmail = it },
-                label = "Phone Number or Email",
-                placeholder = "+251 9XX XXX XXX or email@example.com",
-                showPhonePrefix = true
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(extendedColors.surfaceSecondary)
+                    .border(1.dp, extendedColors.border, RoundedCornerShape(10.dp))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf(true to "Email", false to "Phone Number").forEach { (isEmailOption, title) ->
+                    val selected = useEmailAuth == isEmailOption
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) extendedColors.goldPrimary else extendedColors.surfaceSecondary)
+                            .clickable {
+                                useEmailAuth = isEmailOption
+                                errorMessage = null
+                            }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else extendedColors.onSurfaceMuted
+                        )
+                    }
+                }
+            }
+
+            if (useEmailAuth) {
+                CineTixTextField(
+                    value = emailInput,
+                    onValueChange = { emailInput = it },
+                    label = "Email Address",
+                    placeholder = "name@example.com",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                )
+            } else {
+                CineTixTextField(
+                    value = phoneInput,
+                    onValueChange = { phoneInput = it },
+                    label = "Phone Number",
+                    placeholder = "0911 234 567",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                )
+            }
 
             CineTixTextField(
                 value = password,
