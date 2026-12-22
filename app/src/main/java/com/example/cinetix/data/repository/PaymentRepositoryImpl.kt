@@ -2,30 +2,72 @@ package com.example.cinetix.data.repository
 
 import android.util.Log
 import com.example.cinetix.BuildConfig
+import com.example.cinetix.core.utils.ErrorContext
+import com.example.cinetix.core.utils.sanitizeApiErrorMessage
+import com.example.cinetix.core.utils.toUserFriendlyMessage
 import com.example.cinetix.data.api.BookingDto
 import com.example.cinetix.data.api.ChapaApiService
 import com.example.cinetix.data.api.ChapaInitRequest
+import com.example.cinetix.data.api.ChapaV2Customer
+import com.example.cinetix.data.api.ChapaV2InitRequest
 import com.example.cinetix.data.api.PaymentRecordDto
 import com.example.cinetix.data.api.ShowtimeDto
 import com.example.cinetix.data.api.TicketDto
 import com.example.cinetix.domain.model.Ticket
+import com.example.cinetix.domain.model.TicketStatus
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
+import kotlin.math.roundToInt
 
 class PaymentRepositoryImpl(
     private val supabaseClient: SupabaseClient
 ) : PaymentRepository {
 
-    private val chapaApi: ChapaApiService by lazy {
+    private val chapaV1Api: ChapaApiService by lazy {
         Retrofit.Builder()
             .baseUrl("https://api.chapa.co/")
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ChapaApiService::class.java)
+    }
+
+    private val chapaV2Api: ChapaApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://api.chapa.global/")
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ChapaApiService::class.java)
+    }
+
+    private fun resolveChapaApiKey(): String = BuildConfig.CHAPA_SECRET_KEY.trim()
+
+    private fun isV2Key(key: String): Boolean = key.startsWith("CHAPA_", ignoreCase = true)
+
+    private fun buildVerifyFailureMessage(txStatus: String?, rawErr: String?): String = when {
+        txStatus.equals("pending", ignoreCase = true) ->
+            "Payment is still pending. Please finish paying in Chapa checkout first."
+        !txStatus.isNullOrBlank() ->
+            "Payment is not completed yet (status: $txStatus). Please finish payment first."
+        else ->
+            sanitizeApiErrorMessage(
+                rawMessage = rawErr,
+                context = ErrorContext.PAYMENT,
+                fallback = "Payment not completed yet. Please try again."
+            )
+    }
+
+    private fun currentIsoTimestamp(): String {
+        val formatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+        formatter.timeZone = TimeZone.getTimeZone("UTC")
+        return formatter.format(Date())
     }
 
     override suspend fun initializeChapaPayment(
@@ -34,39 +76,130 @@ class PaymentRepositoryImpl(
         fullName: String,
         txRef: String
     ): Result<String> {
-        val names = fullName.trim().split(" ")
+        val apiKey = resolveChapaApiKey()
+        if (apiKey.isBlank()) {
+            return Result.failure(IllegalStateException("Payment service key is not configured."))
+        }
+
+        val names = fullName.trim().split(" ").filter { it.isNotBlank() }
         val firstName = names.firstOrNull() ?: "Customer"
         val lastName = if (names.size > 1) names.last() else "User"
-        val userEmail = if (email.contains("@")) email else "customer@cinetix.app"
-
-        val apiKey = BuildConfig.CHAPA_SECRET_KEY.ifBlank { "CHAPA_TEST_PRIV_eQ7eMul0pqG2rzMA6RfkS5yKW__ITAXkLd0gOXAV" }
-
-        val request = ChapaInitRequest(
-            amount = amountEtb.toInt().toString(),
-            currency = "ETB",
-            email = userEmail,
-            first_name = firstName,
-            last_name = lastName,
-            tx_ref = txRef,
-            callback_url = "https://kdniqbimqrrvpxwmruns.supabase.co/functions/v1/chapa-webhook",
-            return_url = "https://cinetix.app/chapa-return"
-        )
+        val userEmail = if (email.contains("@")) email.trim() else "customer@cinetix.app"
+        val callbackUrl = "https://kdniqbimqrrvpxwmruns.supabase.co/functions/v1/chapa-webhook"
+        val returnUrl = "https://cinetix.app/chapa-return"
 
         return try {
-            val response = chapaApi.initializeTransaction("Bearer $apiKey", request)
-            if (response.isSuccessful && response.body()?.status == "success") {
-                val checkoutUrl = response.body()?.data?.checkout_url
-                if (!checkoutUrl.isNullOrBlank()) {
-                    Result.success(checkoutUrl)
-                } else {
-                    Result.success("")
-                }
+            val response = if (isV2Key(apiKey)) {
+                val amountMinorUnits = (amountEtb * 100.0).roundToInt().coerceAtLeast(100)
+                chapaV2Api.initializeHostedV2(
+                    authHeader = "Bearer $apiKey",
+                    idempotencyKey = txRef,
+                    request = ChapaV2InitRequest(
+                        amount = amountMinorUnits,
+                        currency = "ETB",
+                        merchant_reference = txRef,
+                        callback_url = callbackUrl,
+                        return_url = returnUrl,
+                        customer = ChapaV2Customer(
+                            email = userEmail,
+                            first_name = firstName,
+                            last_name = lastName
+                        )
+                    )
+                )
             } else {
-                Result.success("")
+                chapaV1Api.initializeTransaction(
+                    authHeader = "Bearer $apiKey",
+                    request = ChapaInitRequest(
+                        amount = amountEtb.toInt().coerceAtLeast(1).toString(),
+                        currency = "ETB",
+                        email = userEmail,
+                        first_name = firstName,
+                        last_name = lastName,
+                        tx_ref = txRef,
+                        callback_url = callbackUrl,
+                        return_url = returnUrl
+                    )
+                )
+            }
+            val body = response.body()
+            val checkoutUrl = body?.data?.checkout_url
+            if (response.isSuccessful && body?.status.equals("success", ignoreCase = true) && !checkoutUrl.isNullOrBlank()) {
+                Result.success(checkoutUrl)
+            } else {
+                val errDetail = body?.message ?: response.errorBody()?.string()
+                Log.e("PaymentRepository", "Chapa init failed (${response.code()}): $errDetail")
+                val safeMsg = sanitizeApiErrorMessage(
+                    rawMessage = errDetail,
+                    context = ErrorContext.PAYMENT,
+                    fallback = "Unable to start Chapa checkout. Please try again."
+                )
+                Result.failure(IllegalStateException(safeMsg))
             }
         } catch (e: Exception) {
-            Log.e("PaymentRepository", "Chapa init notice: ${e.message}", e)
-            Result.success("")
+            Log.e("PaymentRepository", "Chapa init exception: ${e.message}", e)
+            Result.failure(
+                IllegalStateException(
+                    e.toUserFriendlyMessage(
+                        context = ErrorContext.PAYMENT,
+                        fallback = "Unable to connect to Chapa checkout. Please try again."
+                    )
+                )
+            )
+        }
+    }
+
+    override suspend fun verifyChapaPayment(txRef: String): Result<String?> {
+        val apiKey = resolveChapaApiKey()
+        if (apiKey.isBlank()) {
+            return Result.failure(IllegalStateException("Payment service key is not configured."))
+        }
+
+        return try {
+            val verificationResult = if (isV2Key(apiKey)) {
+                val response = chapaV2Api.verifyPaymentV2("Bearer $apiKey", txRef)
+                val body = response.body()
+                val txStatus = body?.data?.status
+                if (response.isSuccessful &&
+                    body?.status.equals("success", ignoreCase = true) &&
+                    txStatus.equals("success", ignoreCase = true)
+                ) {
+                    Result.success(body?.data?.chapa_reference ?: body?.data?.merchant_reference ?: txRef)
+                } else {
+                    Result.failure(
+                        IllegalStateException(
+                            buildVerifyFailureMessage(txStatus, body?.message ?: response.errorBody()?.string())
+                        )
+                    )
+                }
+            } else {
+                val response = chapaV1Api.verifyTransaction("Bearer $apiKey", txRef)
+                val body = response.body()
+                val txStatus = body?.data?.status
+                if (response.isSuccessful &&
+                    body?.status.equals("success", ignoreCase = true) &&
+                    txStatus.equals("success", ignoreCase = true)
+                ) {
+                    Result.success(body?.data?.reference ?: txRef)
+                } else {
+                    Result.failure(
+                        IllegalStateException(
+                            buildVerifyFailureMessage(txStatus, body?.message ?: response.errorBody()?.string())
+                        )
+                    )
+                }
+            }
+            verificationResult
+        } catch (e: Exception) {
+            Log.e("PaymentRepository", "Chapa verify exception: ${e.message}", e)
+            Result.failure(
+                IllegalStateException(
+                    e.toUserFriendlyMessage(
+                        context = ErrorContext.PAYMENT,
+                        fallback = "Could not verify payment. Please check your connection and try again."
+                    )
+                )
+            )
         }
     }
 
@@ -78,57 +211,55 @@ class PaymentRepositoryImpl(
         showtimeTime: String,
         seatsSummary: String,
         totalPriceEtb: Double,
-        showtimeId: String?
+        showtimeId: String?,
+        paymentType: String,
+        movieTitleAmharic: String?,
+        posterUrl: String,
+        cinemaLocation: String,
+        hall: String,
+        chapaReference: String?
     ): Result<Ticket> {
-        val ticketId = "tkt_" + UUID.randomUUID().toString().take(8)
-        val bookingId = "bkg_" + UUID.randomUUID().toString().take(8)
-        val seatsCount = seatsSummary.replace("Seats: ", "").split(",").size
+        val cleanSeats = seatsSummary.replace("Seats: ", "").trim()
+        val seatsCount = cleanSeats.split(",").count { it.isNotBlank() }.coerceAtLeast(1)
         val countText = if (seatsCount > 1) "$seatsCount Tickets" else "1 Ticket"
 
         val authUser = supabaseClient.auth.currentUserOrNull()
         val userId = authUser?.id
+            ?: return Result.failure(IllegalStateException("Please sign in to complete your booking."))
 
-        // Fetch a valid showtime ID from Supabase if showtimeId is null or blank
-        val validShowtimeId = if (!showtimeId.isNullOrBlank()) {
-            showtimeId
-        } else {
-            try {
+        return try {
+            val validShowtimeId = if (!showtimeId.isNullOrBlank()) {
+                showtimeId
+            } else {
                 val showtimeDtos = supabaseClient.from("showtimes").select().decodeList<ShowtimeDto>()
-                showtimeDtos.firstOrNull()?.id ?: "st_01"
-            } catch (_: Exception) {
-                "st_01"
+                showtimeDtos.firstOrNull()?.id
+                    ?: return Result.failure(IllegalStateException("No valid showtime selected."))
             }
-        }
 
-        val qrCodeData = """
-            🎟 CINETIX OFFICIAL MOVIE TICKET 🎟
-            -----------------------------------
-            Booking Reference : $txRef
-            Movie Title       : $movieTitle
-            Cinema & Location : $cinemaName
-            Showtime & Date   : $showtimeDate @ $showtimeTime
-            Seats Reserved    : $seatsSummary ($countText)
-            Total Paid Amount : ${totalPriceEtb.toInt()} ETB
-            Ticket Status     : CONFIRMED
-            Verification      : VALID & CONFIRMED
-            -----------------------------------
-        """.trimIndent()
+            val ticketId = "tkt_" + UUID.randomUUID().toString().take(8)
+            val bookingId = "bkg_" + UUID.randomUUID().toString().take(8)
+            val normalizedMethod = paymentType.trim().uppercase().ifBlank { "CHAPA" }
 
-        val ticket = Ticket(
-            id = ticketId,
-            bookingReference = txRef,
-            movieTitle = movieTitle,
-            cinemaName = cinemaName,
-            date = showtimeDate,
-            time = showtimeTime,
-            seatsSummary = seatsSummary.replace("Seats: ", ""),
-            ticketCountText = countText,
-            totalPriceEtb = totalPriceEtb,
-            qrCodeData = qrCodeData
-        )
+            val draftTicket = Ticket(
+                id = ticketId,
+                bookingReference = txRef,
+                movieTitle = movieTitle,
+                movieTitleAmharic = movieTitleAmharic,
+                cinemaName = cinemaName,
+                cinemaLocation = cinemaLocation,
+                date = showtimeDate,
+                time = showtimeTime,
+                hall = hall,
+                seatsSummary = cleanSeats,
+                ticketCountText = countText,
+                totalPriceEtb = totalPriceEtb,
+                qrCodeData = "",
+                posterUrl = posterUrl,
+                status = TicketStatus.UPCOMING
+            )
+            val ticket = draftTicket.copy(qrCodeData = draftTicket.fullQrScanPayload)
 
-        // 1. Insert into Supabase 'bookings' table for Admin Visibility
-        try {
+            // 1. Upsert into Supabase 'bookings' table (strictly scoped to signed-in user)
             val bookingDto = BookingDto(
                 id = bookingId,
                 bookingReference = txRef,
@@ -137,32 +268,13 @@ class PaymentRepositoryImpl(
                 seatsSummary = ticket.seatsSummary,
                 totalPriceEtb = totalPriceEtb,
                 paymentStatus = "CONFIRMED",
-                paymentType = "CHAPA"
+                paymentType = normalizedMethod
             )
-            supabaseClient.from("bookings").insert(bookingDto)
-            Log.d("PaymentRepository", "Booking successfully inserted into Supabase: $txRef")
-        } catch (e: Exception) {
-            Log.e("PaymentRepository", "Error inserting booking into Supabase: ${e.message}", e)
-            // Fallback retry without userId if foreign key failed
-            try {
-                val fallbackBookingDto = BookingDto(
-                    id = bookingId,
-                    bookingReference = txRef,
-                    userId = null,
-                    showtimeId = validShowtimeId,
-                    seatsSummary = ticket.seatsSummary,
-                    totalPriceEtb = totalPriceEtb,
-                    paymentStatus = "CONFIRMED",
-                    paymentType = "CHAPA"
-                )
-                supabaseClient.from("bookings").insert(fallbackBookingDto)
-            } catch (e2: Exception) {
-                Log.e("PaymentRepository", "Fallback booking insert notice: ${e2.message}")
+            supabaseClient.from("bookings").upsert(bookingDto) {
+                onConflict = "booking_reference"
             }
-        }
 
-        // 2. Insert into Supabase 'tickets' table
-        try {
+            // 2. Insert into Supabase 'tickets' table
             val ticketDto = TicketDto(
                 id = ticket.id,
                 bookingReference = ticket.bookingReference,
@@ -175,28 +287,36 @@ class PaymentRepositoryImpl(
                 qrCodeData = ticket.qrCodeData,
                 isValid = true
             )
-            supabaseClient.from("tickets").insert(ticketDto)
-            Log.d("PaymentRepository", "Ticket successfully inserted into Supabase: ${ticket.id}")
-        } catch (e: Exception) {
-            Log.e("PaymentRepository", "Error inserting ticket into Supabase: ${e.message}", e)
-        }
+            supabaseClient.from("tickets").upsert(ticketDto) {
+                onConflict = "id"
+            }
 
-        // 3. Insert into Supabase 'payments' table
-        try {
+            // 3. Upsert into Supabase 'payments' table on chapa_tx_ref (webhook-safe)
             val paymentDto = PaymentRecordDto(
                 bookingReference = txRef,
                 chapaTxRef = txRef,
                 amountEtb = totalPriceEtb,
                 currency = "ETB",
-                paymentMethod = "CHAPA",
-                status = "SUCCESS"
+                paymentMethod = normalizedMethod,
+                status = "SUCCESS",
+                chapaReference = chapaReference ?: txRef,
+                paidAt = currentIsoTimestamp()
             )
-            supabaseClient.from("payments").insert(paymentDto)
-            Log.d("PaymentRepository", "Payment record successfully inserted into Supabase: $txRef")
-        } catch (e: Exception) {
-            Log.e("PaymentRepository", "Error inserting payment record into Supabase: ${e.message}", e)
-        }
+            supabaseClient.from("payments").upsert(paymentDto) {
+                onConflict = "chapa_tx_ref"
+            }
 
-        return Result.success(ticket)
+            Result.success(ticket)
+        } catch (e: Exception) {
+            Log.e("PaymentRepository", "Error saving booking/ticket: ${e.message}", e)
+            Result.failure(
+                IllegalStateException(
+                    e.toUserFriendlyMessage(
+                        context = ErrorContext.PAYMENT,
+                        fallback = "Payment succeeded, but we could not save your ticket right now. Please check your connection and try verifying again."
+                    )
+                )
+            )
+        }
     }
 }

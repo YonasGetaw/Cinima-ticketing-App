@@ -39,7 +39,37 @@ data class ChapaVerifyData(
     val status: String?,
     val amount: Double?,
     val currency: String?,
-    val tx_ref: String?
+    val tx_ref: String?,
+    val reference: String? = null
+)
+
+data class ChapaV2Customer(
+    val email: String,
+    val first_name: String,
+    val last_name: String
+)
+
+data class ChapaV2InitRequest(
+    val amount: Int,
+    val currency: String = "ETB",
+    val merchant_reference: String,
+    val callback_url: String,
+    val return_url: String = "https://cinetix.app/chapa-return",
+    val customer: ChapaV2Customer
+)
+
+data class ChapaV2VerifyResponse(
+    val status: String?,
+    val message: String?,
+    val data: ChapaV2VerifyData?
+)
+
+data class ChapaV2VerifyData(
+    val status: String?,
+    val amount: Long?,
+    val currency: String?,
+    val merchant_reference: String?,
+    val chapa_reference: String? = null
 )
 
 interface ChapaApiService {
@@ -55,4 +85,17 @@ interface ChapaApiService {
         @Header("Authorization") authHeader: String,
         @Path("tx_ref") txRef: String
     ): Response<ChapaVerifyResponse>
+
+    @POST("v2/payments/hosted")
+    suspend fun initializeHostedV2(
+        @Header("Authorization") authHeader: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body request: ChapaV2InitRequest
+    ): Response<ChapaInitResponse>
+
+    @GET("v2/payments/{reference}/verify")
+    suspend fun verifyPaymentV2(
+        @Header("Authorization") authHeader: String,
+        @Path("reference") reference: String
+    ): Response<ChapaV2VerifyResponse>
 }
