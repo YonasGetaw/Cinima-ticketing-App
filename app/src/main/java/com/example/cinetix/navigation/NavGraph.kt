@@ -2,10 +2,12 @@ package com.example.cinetix.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -14,15 +16,14 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.example.cinetix.core.components.SeatItem
-import com.example.cinetix.core.datastore.UserPreferences
-import com.example.cinetix.core.network.SupabaseClientModule
+import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.AppLanguage
 import com.example.cinetix.core.theme.AppThemeMode
-import com.example.cinetix.data.repository.MockDataRepository
-import com.example.cinetix.data.repository.PaymentRepositoryImpl
-import com.example.cinetix.data.repository.SupabaseAuthRepositoryImpl
+import com.example.cinetix.core.utils.ErrorContext
+import com.example.cinetix.core.utils.toUserFriendlyMessage
 import com.example.cinetix.domain.model.Cinema
 import com.example.cinetix.domain.model.Movie
+import com.example.cinetix.domain.model.PaymentType
 import com.example.cinetix.domain.model.Showtime
 import com.example.cinetix.presentation.auth.AuthViewModel
 import com.example.cinetix.presentation.auth.ForgotPasswordScreen
@@ -75,14 +76,18 @@ fun CineTixNavGraph(
     currentLanguage: AppLanguage,
     onThemeChange: (AppThemeMode) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
+    selectedLocation: String = "Addis Ababa, Ethiopia",
+    snackCartQuantities: SnapshotStateMap<String, Int> = remember { mutableStateMapOf() },
+    snackDeliveryOption: String = "counter",
+    onSnackDeliveryOptionChange: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
-    val userPreferences = remember { UserPreferences(context) }
-    val authRepository = remember { SupabaseAuthRepositoryImpl(SupabaseClientModule.client, userPreferences) }
-    val paymentRepository = remember { PaymentRepositoryImpl(SupabaseClientModule.client) }
+    val authRepository = remember { CineTixContainer.authRepository(context) }
+    val paymentRepository = CineTixContainer.paymentRepository
+    val movieRepository = CineTixContainer.movieRepository
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory(authRepository))
 
     val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
@@ -94,10 +99,13 @@ fun CineTixNavGraph(
     var selectedShowtime by remember { mutableStateOf<Showtime?>(null) }
     var selectedSeats by remember { mutableStateOf<List<SeatItem>>(emptyList()) }
     var bookingSubtotalEtb by remember { mutableStateOf(0.0) }
+    var activeTxRef by remember { mutableStateOf("") }
+    var activePaymentType by remember { mutableStateOf(PaymentType.TELEBIRR) }
     var activeChapaUrl by remember { mutableStateOf("") }
-    var activeSnackCartItems by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var isInitiatingPayment by remember { mutableStateOf(false) }
+    var paymentInitError by remember { mutableStateOf<String?>(null) }
 
-    val userTickets by MockDataRepository.userTickets.collectAsStateWithLifecycle()
+    val userTickets by movieRepository.userTickets.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
@@ -200,7 +208,8 @@ fun CineTixNavGraph(
                 onMovieClick = { movie ->
                     selectedMovie = movie
                     navController.navigate(NavRoutes.MOVIE_DETAIL)
-                }
+                },
+                selectedLocation = selectedLocation
             )
         }
 
@@ -221,8 +230,11 @@ fun CineTixNavGraph(
 
         composable(NavRoutes.SNACKS) {
             SnackMenuScreen(
-                onNavigateCart = { cartMap ->
-                    activeSnackCartItems = cartMap
+                cartQuantities = snackCartQuantities,
+                selectedOrderOption = snackDeliveryOption,
+                onOrderOptionChange = onSnackDeliveryOptionChange,
+                onNavigateCart = { _, deliveryOption ->
+                    onSnackDeliveryOptionChange(deliveryOption)
                     navController.navigate(NavRoutes.SNACK_CART)
                 }
             )
@@ -240,6 +252,10 @@ fun CineTixNavGraph(
                 onNavigateSnacks = { navController.navigate(NavRoutes.SNACKS) },
                 onNavigateNotifications = { navController.navigate(NavRoutes.NOTIFICATIONS) },
                 onNavigateSettings = { navController.navigate(NavRoutes.SETTINGS) },
+                onMovieClick = { movie ->
+                    selectedMovie = movie
+                    navController.navigate(NavRoutes.MOVIE_DETAIL)
+                },
                 onLogout = {
                     authViewModel.logout()
                     navController.navigate(NavRoutes.LOGIN) {
@@ -298,8 +314,15 @@ fun CineTixNavGraph(
                     showtime = selectedShowtime!!,
                     selectedSeats = selectedSeats,
                     subtotalEtb = bookingSubtotalEtb,
+                    isLoading = isInitiatingPayment,
+                    errorMessage = paymentInitError,
                     onInitiatePayment = { totalAmount, paymentType ->
+                        if (isInitiatingPayment) return@CheckoutScreen
                         val txRef = "CTX-${(10000..99999).random()}"
+                        activeTxRef = txRef
+                        activePaymentType = paymentType
+                        paymentInitError = null
+                        isInitiatingPayment = true
                         val userEmail = currentUser?.phoneOrEmail ?: "customer@cinetix.app"
                         val userName = currentUser?.fullName ?: "Customer"
 
@@ -310,19 +333,25 @@ fun CineTixNavGraph(
                                 fullName = userName,
                                 txRef = txRef
                             )
+                            isInitiatingPayment = false
                             result.fold(
                                 onSuccess = { checkoutUrl ->
                                     activeChapaUrl = checkoutUrl
                                     navController.navigate(NavRoutes.CHAPA_PAYMENT)
                                 },
-                                onFailure = {
-                                    activeChapaUrl = ""
-                                    navController.navigate(NavRoutes.CHAPA_PAYMENT)
+                                onFailure = { err ->
+                                    paymentInitError = err.toUserFriendlyMessage(
+                                        ErrorContext.PAYMENT,
+                                        "Could not connect to Chapa checkout. Please try again."
+                                    )
                                 }
                             )
                         }
                     },
-                    onBackClick = { navController.popBackStack() }
+                    onBackClick = {
+                        paymentInitError = null
+                        navController.popBackStack()
+                    }
                 )
             }
         }
@@ -331,29 +360,56 @@ fun CineTixNavGraph(
             if (selectedMovie != null && selectedCinema != null && selectedShowtime != null) {
                 ChapaPaymentScreen(
                     checkoutUrl = activeChapaUrl,
-                    onPaymentSuccess = {
-                        val txRef = "CTX-${(10000..99999).random()}"
+                    onVerifyAndComplete = {
+                        val txRef = activeTxRef
+                        if (txRef.isBlank()) {
+                            return@ChapaPaymentScreen Result.failure(IllegalStateException("Missing transaction reference."))
+                        }
+
+                        val verifyResult = paymentRepository.verifyChapaPayment(txRef)
+                        if (verifyResult.isFailure) {
+                            val friendlyMsg = verifyResult.exceptionOrNull()?.toUserFriendlyMessage(
+                                ErrorContext.PAYMENT,
+                                "Payment could not be verified yet. Please finish payment and try again."
+                            ) ?: "Payment verification failed."
+                            return@ChapaPaymentScreen Result.failure(IllegalStateException(friendlyMsg))
+                        }
+
+                        val chapaRef = verifyResult.getOrNull()
                         val seatsSummary = selectedSeats.joinToString(", ") { it.id }
                         val totalEtb = bookingSubtotalEtb + 20.0
 
-                        coroutineScope.launch {
-                            val ticketResult = paymentRepository.createAndSaveTicket(
-                                txRef = txRef,
-                                movieTitle = selectedMovie!!.title,
-                                cinemaName = "${selectedCinema!!.name} — ${selectedShowtime!!.hallName}",
-                                showtimeDate = selectedShowtime!!.date,
-                                showtimeTime = selectedShowtime!!.time,
-                                seatsSummary = "Seats: $seatsSummary",
-                                totalPriceEtb = totalEtb,
-                                showtimeId = selectedShowtime?.id
+                        val ticketResult = paymentRepository.createAndSaveTicket(
+                            txRef = txRef,
+                            movieTitle = selectedMovie!!.title,
+                            cinemaName = selectedCinema!!.name,
+                            showtimeDate = selectedShowtime!!.date,
+                            showtimeTime = selectedShowtime!!.time,
+                            seatsSummary = seatsSummary,
+                            totalPriceEtb = totalEtb,
+                            showtimeId = selectedShowtime?.id,
+                            paymentType = activePaymentType.name,
+                            movieTitleAmharic = selectedMovie!!.titleAmharic,
+                            posterUrl = selectedMovie!!.posterUrl,
+                            cinemaLocation = selectedCinema!!.locationName,
+                            hall = "${selectedShowtime!!.hallName} · ${selectedShowtime!!.format}",
+                            chapaReference = chapaRef
+                        )
+
+                        if (ticketResult.isSuccess) {
+                            val newTicket = ticketResult.getOrThrow()
+                            movieRepository.addTicket(newTicket)
+                            movieRepository.addNotification(
+                                title = "Ticket Confirmed",
+                                message = "Your booking $txRef for ${newTicket.movieTitle} (${newTicket.seatsSummary}) is confirmed.",
+                                type = "TICKET",
+                                referenceId = txRef
                             )
-                            ticketResult.onSuccess { newTicket ->
-                                MockDataRepository.addTicket(newTicket)
-                                navController.navigate(NavRoutes.TICKETS) {
-                                    popUpTo(NavRoutes.HOME) { inclusive = false }
-                                }
+                            navController.navigate(NavRoutes.TICKETS) {
+                                popUpTo(NavRoutes.HOME) { inclusive = false }
                             }
                         }
+                        ticketResult.map { }
                     },
                     onBackClick = { navController.popBackStack() }
                 )
@@ -362,7 +418,10 @@ fun CineTixNavGraph(
 
         composable(NavRoutes.SNACK_CART) {
             SnackCartScreen(
-                initialCartItems = activeSnackCartItems,
+                initialCartItems = snackCartQuantities.toMap(),
+                sharedCartQuantities = snackCartQuantities,
+                deliveryOption = snackDeliveryOption,
+                currentUser = currentUser,
                 onViewTicketsClick = {
                     navController.navigate(NavRoutes.TICKETS) {
                         popUpTo(NavRoutes.HOME) { inclusive = false }
@@ -389,8 +448,16 @@ fun CineTixNavGraph(
             NotificationsScreen(
                 onBackClick = { navController.popBackStack() },
                 onNotificationClick = { notification ->
-                    navController.navigate(NavRoutes.HOME) {
-                        popUpTo(NavRoutes.HOME) { inclusive = true }
+                    if (notification.type.equals("TICKET", ignoreCase = true) ||
+                        notification.type.equals("SNACK", ignoreCase = true)
+                    ) {
+                        navController.navigate(NavRoutes.TICKETS) {
+                            popUpTo(NavRoutes.HOME) { inclusive = false }
+                        }
+                    } else {
+                        navController.navigate(NavRoutes.HOME) {
+                            popUpTo(NavRoutes.HOME) { inclusive = true }
+                        }
                     }
                 }
             )
