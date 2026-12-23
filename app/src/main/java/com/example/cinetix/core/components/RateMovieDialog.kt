@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,20 +36,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.cinetix.core.theme.extendedColors
+import com.example.cinetix.core.utils.ErrorContext
+import com.example.cinetix.core.utils.toUserFriendlyMessage
 import com.example.cinetix.domain.model.Movie
+import kotlinx.coroutines.launch
 
 @Composable
 fun RateMovieDialog(
     movie: Movie,
     verifiedBookingRef: String,
     onDismiss: () -> Unit,
-    onSubmitRating: (Double, String) -> Unit,
+    onSubmitRating: suspend (Double, String) -> Result<Unit>,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
+    val coroutineScope = rememberCoroutineScope()
     var selectedRating by remember { mutableDoubleStateOf(5.0) }
     var reviewComment by remember { mutableStateOf("") }
     var isSubmitting by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -175,15 +181,37 @@ fun RateMovieDialog(
                 )
             )
 
+            if (!errorMessage.isNullOrBlank()) {
+                Text(
+                    text = errorMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extendedColors.error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(extendedColors.error.copy(alpha = 0.12f))
+                        .border(1.dp, extendedColors.error.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                        .padding(10.dp)
+                )
+            }
+
             // Submit Button
             PrimaryButton(
                 text = if (isSubmitting) "Submitting..." else "Submit Rating & Review",
                 enabled = !isSubmitting,
                 isLoading = isSubmitting,
                 onClick = {
-                    if (!isSubmitting) {
-                        isSubmitting = true
-                        onSubmitRating(selectedRating, reviewComment)
+                    if (isSubmitting) return@PrimaryButton
+                    isSubmitting = true
+                    errorMessage = null
+                    coroutineScope.launch {
+                        onSubmitRating(selectedRating, reviewComment).onFailure { err ->
+                            errorMessage = err.toUserFriendlyMessage(
+                                ErrorContext.BOOKING,
+                                "Unable to submit rating right now. Please try again."
+                            )
+                        }
+                        isSubmitting = false
                     }
                 },
                 modifier = Modifier.fillMaxWidth()

@@ -123,6 +123,8 @@ private fun mapBookingMessage(lower: String): String? = when {
         "Please sign in to continue."
     lower.contains("row-level security") || lower.contains("permission denied") || lower.contains("42501") ->
         "You don't have permission for this action. Please sign in again."
+    lower.contains("null value in column") || lower.contains("23502") ->
+        "Required information is missing. Please check your details and try again."
     lower.contains("duplicate") || lower.contains("23505") ->
         "This booking already exists."
     else -> null
@@ -140,6 +142,9 @@ private fun containsTechnicalDetails(text: String): Boolean {
         lower.contains("ktor") ||
         lower.contains("retrofit") ||
         lower.contains("okhttp") ||
+        lower.contains("violates") ||
+        lower.contains("constraint") ||
+        lower.contains("relation \"") ||
         lower.contains("exception") ||
         (text.startsWith("{") && text.endsWith("}"))
 }

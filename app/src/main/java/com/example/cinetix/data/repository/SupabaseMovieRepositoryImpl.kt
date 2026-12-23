@@ -540,7 +540,10 @@ class SupabaseMovieRepositoryImpl(
     override suspend fun fetchMovieReviews(movieId: String): Result<List<MovieReview>> {
         return try {
             val reviewDtos = supabaseClient.from("movie_reviews")
-                .select { filter { eq("movie_id", movieId) } }
+                .select {
+                    filter { eq("movie_id", movieId) }
+                    order("created_at", Order.DESCENDING)
+                }
                 .decodeList<MovieReviewDto>()
 
             val reviews = reviewDtos.mapIndexed { idx, dto ->
@@ -551,8 +554,8 @@ class SupabaseMovieRepositoryImpl(
                     userName = dto.userName ?: "Verified Buyer",
                     bookingReference = dto.bookingReference ?: "CTX-1001",
                     rating = dto.rating ?: 5.0,
-                    reviewText = dto.reviewText ?: "Great movie experience!",
-                    createdAt = dto.createdAt ?: "Recently"
+                    reviewText = dto.reviewText ?: "",
+                    createdAt = formatNotificationTimestamp(dto.createdAt)
                 )
             }
             Result.success(reviews)
@@ -591,10 +594,11 @@ class SupabaseMovieRepositoryImpl(
                 id = reviewId,
                 movieId = movieId,
                 userId = authUser.id,
-                userName = userName,
-                bookingReference = bookingRef,
-                rating = rating,
-                reviewText = reviewText.trim()
+                userName = userName.ifBlank { "Verified Customer" },
+                bookingReference = bookingRef.ifBlank { "VERIFIED" },
+                rating = rating.coerceIn(1.0, 5.0),
+                reviewText = reviewText.trim(),
+                createdAt = currentIsoTimestamp()
             )
 
             // 1. Insert review into Supabase 'movie_reviews' table

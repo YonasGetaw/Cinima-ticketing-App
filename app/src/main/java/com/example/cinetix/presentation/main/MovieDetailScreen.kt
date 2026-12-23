@@ -561,31 +561,18 @@ fun MovieDetailScreen(
             verifiedBookingRef = matchingTicket.bookingReference,
             onDismiss = { showRateDialog = false },
             onSubmitRating = { rating, comment ->
-                coroutineScope.launch {
-                    val result = movieRepository.submitMovieReview(
-                        movieId = currentMovie.id,
-                        rating = rating,
-                        reviewText = comment,
-                        bookingRef = matchingTicket.bookingReference
-                    )
-                    result.fold(
-                        onSuccess = {
-                            movieRepository.fetchMovieReviews(currentMovie.id).onSuccess { reviews = it }
-                            Toast.makeText(context, "Rating submitted! Updated movie rating on Supabase.", Toast.LENGTH_SHORT).show()
-                            showRateDialog = false
-                        },
-                        onFailure = { err ->
-                            Toast.makeText(
-                                context,
-                                err.toUserFriendlyMessage(
-                                    ErrorContext.BOOKING,
-                                    "Unable to submit rating right now."
-                                ),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    )
+                val result = movieRepository.submitMovieReview(
+                    movieId = currentMovie.id,
+                    rating = rating,
+                    reviewText = comment,
+                    bookingRef = matchingTicket.bookingReference
+                )
+                result.onSuccess {
+                    movieRepository.fetchMovieReviews(currentMovie.id).onSuccess { reviews = it }
+                    Toast.makeText(context, "Rating submitted!", Toast.LENGTH_SHORT).show()
+                    showRateDialog = false
                 }
+                result
             }
         )
     }
