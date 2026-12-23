@@ -34,6 +34,10 @@ interface MovieRepository {
         showtimeId: String,
         basePriceEtb: Double
     ): Result<List<SeatItem>>
+    suspend fun findAlreadyBookedSeats(
+        showtimeId: String,
+        requestedSeatIds: List<String>
+    ): Result<List<String>>
     suspend fun fetchMovieReviews(movieId: String): Result<List<MovieReview>>
     suspend fun submitMovieReview(movieId: String, rating: Double, reviewText: String, bookingRef: String): Result<Unit>
     suspend fun syncFavoriteMovie(movieId: String, isFavorite: Boolean): Result<Unit>

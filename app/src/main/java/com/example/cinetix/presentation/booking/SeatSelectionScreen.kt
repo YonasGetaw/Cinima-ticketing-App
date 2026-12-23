@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ import com.example.cinetix.core.utils.toUserFriendlyMessage
 import com.example.cinetix.domain.model.Cinema
 import com.example.cinetix.domain.model.Movie
 import com.example.cinetix.domain.model.Showtime
+import kotlinx.coroutines.launch
 
 @Composable
 fun SeatSelectionScreen(
@@ -54,15 +56,19 @@ fun SeatSelectionScreen(
 ) {
     val extendedColors = MaterialTheme.extendedColors
     val movieRepository = CineTixContainer.movieRepository
+    val coroutineScope = rememberCoroutineScope()
 
     var seats by remember { mutableStateOf<List<SeatItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var isVerifyingSeats by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var conflictMessage by remember { mutableStateOf<String?>(null) }
     var selectedSeatIds by remember(showtime.id) { mutableStateOf(setOf<String>()) }
 
     LaunchedEffect(showtime.id, cinema.id, showtime.hallName) {
         isLoading = true
         errorText = null
+        conflictMessage = null
         movieRepository.fetchSeatsForShowtime(
             cinemaId = cinema.id,
             hallName = showtime.hallName,
@@ -71,6 +77,11 @@ fun SeatSelectionScreen(
         ).fold(
             onSuccess = { loadedSeats ->
                 seats = loadedSeats
+                val unavailableIds = loadedSeats
+                    .filter { it.status == SeatStatus.RESERVED || it.status == SeatStatus.DISABLED }
+                    .map { it.id }
+                    .toSet()
+                selectedSeatIds = selectedSeatIds - unavailableIds
                 isLoading = false
             },
             onFailure = { err ->
@@ -83,7 +94,9 @@ fun SeatSelectionScreen(
         )
     }
 
-    val selectedSeatsList = seats.filter { it.id in selectedSeatIds }
+    val selectedSeatsList = seats.filter {
+        it.id in selectedSeatIds && it.status != SeatStatus.RESERVED && it.status != SeatStatus.DISABLED
+    }.distinctBy { it.id }
     val totalPriceEtb = selectedSeatsList.sumOf { it.priceEtb }
 
     Column(
@@ -161,6 +174,10 @@ fun SeatSelectionScreen(
                     seats = seats,
                     selectedSeatIds = selectedSeatIds,
                     onSeatToggle = { seat ->
+                        if (seat.status == SeatStatus.RESERVED || seat.status == SeatStatus.DISABLED) {
+                            return@SeatGrid
+                        }
+                        conflictMessage = null
                         selectedSeatIds = if (selectedSeatIds.contains(seat.id)) {
                             selectedSeatIds - seat.id
                         } else {
@@ -213,11 +230,60 @@ fun SeatSelectionScreen(
                 }
             }
 
+            if (!conflictMessage.isNullOrBlank()) {
+                Text(
+                    text = conflictMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extendedColors.error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(extendedColors.error.copy(alpha = 0.12f))
+                        .border(1.dp, extendedColors.error.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                        .padding(10.dp)
+                )
+            }
+
             PrimaryButton(
-                text = if (selectedSeatsList.isNotEmpty()) "Checkout (${selectedSeatsList.size} Tickets)" else "Select Seats to Continue",
-                enabled = selectedSeatsList.isNotEmpty(),
+                text = when {
+                    isVerifyingSeats -> "Checking Seat Availability..."
+                    selectedSeatsList.isNotEmpty() -> "Checkout (${selectedSeatsList.size} Tickets)"
+                    else -> "Select Seats to Continue"
+                },
+                enabled = selectedSeatsList.isNotEmpty() && !isVerifyingSeats,
+                isLoading = isVerifyingSeats,
                 onClick = {
-                    onProceedToCheckout(selectedSeatsList, totalPriceEtb)
+                    if (isVerifyingSeats || selectedSeatsList.isEmpty()) return@PrimaryButton
+                    isVerifyingSeats = true
+                    conflictMessage = null
+                    coroutineScope.launch {
+                        movieRepository.findAlreadyBookedSeats(
+                            showtimeId = showtime.id,
+                            requestedSeatIds = selectedSeatsList.map { it.id }
+                        ).fold(
+                            onSuccess = { takenSeats ->
+                                if (takenSeats.isEmpty()) {
+                                    isVerifyingSeats = false
+                                    onProceedToCheckout(selectedSeatsList, totalPriceEtb)
+                                } else {
+                                    val takenSet = takenSeats.toSet()
+                                    seats = seats.map { item ->
+                                        if (item.id in takenSet) item.copy(status = SeatStatus.RESERVED) else item
+                                    }
+                                    selectedSeatIds = selectedSeatIds - takenSet
+                                    conflictMessage = "Seat(s) ${takenSeats.joinToString(", ")} were just booked by another guest. Please pick available seats."
+                                    isVerifyingSeats = false
+                                }
+                            },
+                            onFailure = { err ->
+                                conflictMessage = err.toUserFriendlyMessage(
+                                    ErrorContext.BOOKING,
+                                    "Could not verify seat availability. Please try again."
+                                )
+                                isVerifyingSeats = false
+                            }
+                        )
+                    }
                 }
             )
         }

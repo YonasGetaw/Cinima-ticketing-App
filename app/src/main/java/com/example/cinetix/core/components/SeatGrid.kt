@@ -72,15 +72,22 @@ fun SeatGrid(
         }
 
         // Legend
+        val availableColor = extendedColors.success.copy(alpha = 0.2f)
+        val availableBorder = extendedColors.success
+        val reservedColor = extendedColors.error.copy(alpha = 0.2f)
+        val reservedBorder = extendedColors.error.copy(alpha = 0.5f)
+        val vipColor = Color(0xFF7C3AED).copy(alpha = 0.22f)
+        val vipBorder = Color(0xFF8B5CF6)
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LegendItem(label = "Available", color = extendedColors.surfaceSecondary, borderColor = extendedColors.border)
+            LegendItem(label = "Available", color = availableColor, borderColor = availableBorder)
             LegendItem(label = "Selected", color = extendedColors.goldPrimary, borderColor = extendedColors.goldPrimary)
-            LegendItem(label = "Reserved", color = extendedColors.onSurfaceMuted.copy(alpha = 0.3f), borderColor = Color.Transparent)
-            LegendItem(label = "VIP", color = extendedColors.goldSecondary, borderColor = extendedColors.goldSecondary)
+            LegendItem(label = "Reserved", color = reservedColor, borderColor = reservedBorder)
+            LegendItem(label = "VIP", color = vipColor, borderColor = vipBorder)
         }
 
         // Seats Matrix grouped by row
@@ -112,19 +119,28 @@ fun SeatGrid(
                             if (seat.status == SeatStatus.DISABLED) {
                                 Box(modifier = Modifier.size(32.dp))
                             } else {
-                                val isSelected = selectedSeatIds.contains(seat.id)
+                                val isSelected = selectedSeatIds.contains(seat.id) &&
+                                    seat.status != SeatStatus.RESERVED
 
                                 val seatColor = when {
+                                    seat.status == SeatStatus.RESERVED -> reservedColor
                                     isSelected -> extendedColors.goldPrimary
-                                    seat.status == SeatStatus.RESERVED -> extendedColors.onSurfaceMuted.copy(alpha = 0.25f)
-                                    seat.status == SeatStatus.VIP -> extendedColors.goldSecondary
-                                    else -> extendedColors.surfaceSecondary
+                                    seat.status == SeatStatus.VIP -> vipColor
+                                    else -> availableColor
                                 }
 
                                 val seatBorder = when {
+                                    seat.status == SeatStatus.RESERVED -> reservedBorder
                                     isSelected -> extendedColors.goldPrimary
-                                    seat.status == SeatStatus.VIP -> extendedColors.goldSecondary
-                                    else -> extendedColors.border
+                                    seat.status == SeatStatus.VIP -> vipBorder
+                                    else -> availableBorder
+                                }
+
+                                val seatTextColor = when {
+                                    seat.status == SeatStatus.RESERVED -> extendedColors.error.copy(alpha = 0.85f)
+                                    isSelected -> MaterialTheme.colorScheme.onPrimary
+                                    seat.status == SeatStatus.VIP -> Color(0xFFA78BFA)
+                                    else -> extendedColors.success
                                 }
 
                                 Box(
@@ -144,11 +160,7 @@ fun SeatGrid(
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = if (isSelected || seat.status == SeatStatus.VIP) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        }
+                                        color = seatTextColor
                                     )
                                 }
                             }

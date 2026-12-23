@@ -334,6 +334,25 @@ fun CineTixNavGraph(
                         val userName = currentUser?.fullName ?: "Customer"
 
                         coroutineScope.launch {
+                            val conflictCheck = movieRepository.findAlreadyBookedSeats(
+                                showtimeId = selectedShowtime!!.id,
+                                requestedSeatIds = selectedSeats.map { it.id }
+                            )
+                            val takenSeats = conflictCheck.getOrNull()
+                            if (conflictCheck.isFailure) {
+                                isInitiatingPayment = false
+                                paymentInitError = conflictCheck.exceptionOrNull()?.toUserFriendlyMessage(
+                                    ErrorContext.BOOKING,
+                                    "Could not verify seat availability. Please try again."
+                                )
+                                return@launch
+                            }
+                            if (!takenSeats.isNullOrEmpty()) {
+                                isInitiatingPayment = false
+                                paymentInitError = "Seat(s) ${takenSeats.joinToString(", ")} are already booked for this showtime. Please go back and select available seats."
+                                return@launch
+                            }
+
                             val result = paymentRepository.initializeChapaPayment(
                                 amountEtb = totalAmount,
                                 email = userEmail,

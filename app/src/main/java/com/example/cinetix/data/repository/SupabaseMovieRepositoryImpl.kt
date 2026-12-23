@@ -450,23 +450,7 @@ class SupabaseMovieRepositoryImpl(
                 .toSet()
 
             val reservedSeats = try {
-                val showtimeBookings = supabaseClient.from("bookings")
-                    .select { filter { eq("showtime_id", showtimeId) } }
-                    .decodeList<BookingDto>()
-
-                showtimeBookings
-                    .filter { booking ->
-                        val status = booking.paymentStatus?.trim()?.uppercase() ?: "CONFIRMED"
-                        status != "CANCELLED" && status != "REFUNDED"
-                    }
-                    .flatMap { booking ->
-                        (booking.seatsSummary ?: "")
-                            .replace("Seats:", "", ignoreCase = true)
-                            .split(",")
-                            .map { it.trim().uppercase() }
-                            .filter { it.isNotEmpty() }
-                    }
-                    .toSet()
+                fetchReservedSeatIdsForShowtime(showtimeId)
             } catch (e: Exception) {
                 Log.e("SupabaseMovieRepo", "Error fetching reserved seats: ${e.message}", e)
                 emptySet()
@@ -501,6 +485,56 @@ class SupabaseMovieRepositoryImpl(
                 )
             )
         }
+    }
+
+    override suspend fun findAlreadyBookedSeats(
+        showtimeId: String,
+        requestedSeatIds: List<String>
+    ): Result<List<String>> {
+        val normalizedRequested = requestedSeatIds
+            .map { it.trim().uppercase() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (normalizedRequested.isEmpty()) {
+            return Result.success(emptyList())
+        }
+        return try {
+            val reserved = fetchReservedSeatIdsForShowtime(showtimeId)
+            val conflicts = normalizedRequested.filter { it in reserved }
+            Result.success(conflicts)
+        } catch (e: Exception) {
+            Log.e("SupabaseMovieRepo", "Error checking seat conflicts: ${e.message}", e)
+            Result.failure(
+                IllegalStateException(
+                    e.toUserFriendlyMessage(
+                        context = ErrorContext.BOOKING,
+                        fallback = "Unable to verify seat availability right now. Please try again."
+                    )
+                )
+            )
+        }
+    }
+
+    private suspend fun fetchReservedSeatIdsForShowtime(showtimeId: String): Set<String> {
+        val showtimeBookings = supabaseClient.from("bookings")
+            .select { filter { eq("showtime_id", showtimeId) } }
+            .decodeList<BookingDto>()
+
+        return showtimeBookings
+            .filter { booking ->
+                val status = booking.paymentStatus?.trim()?.uppercase() ?: "CONFIRMED"
+                status != "CANCELLED" && status != "REFUNDED"
+            }
+            .flatMap { booking -> parseSeatTokens(booking.seatsSummary) }
+            .toSet()
+    }
+
+    private fun parseSeatTokens(seatsSummary: String?): List<String> {
+        return (seatsSummary ?: "")
+            .replace("Seats:", "", ignoreCase = true)
+            .split(Regex("[,;\\s]+"))
+            .map { it.trim().uppercase() }
+            .filter { it.isNotEmpty() }
     }
 
     override suspend fun fetchMovieReviews(movieId: String): Result<List<MovieReview>> {
