@@ -64,6 +64,99 @@ CineTix provides an end-to-end digital cinema booking workflow for moviegoers an
 
 ---
 
+## System Architecture
+
+Both the **Android Mobile App** (`Cinima-ticketing-App`) and the **Next.js Admin Dashboard** (`cinetix-admin`) connect directly to a shared **Supabase** platform (PostgreSQL, Auth, Realtime, and the `chapa-webhook` Edge Function), while payments process through **Chapa v2**.
+
+```mermaid
+flowchart TB
+    subgraph Clients["Client Applications"]
+        Mobile["Android Mobile App (Kotlin + Jetpack Compose)"]
+        Admin["Admin Dashboard (Next.js 16 on Netlify)"]
+    end
+
+    subgraph MobileCore["Mobile Capabilities"]
+        MUI["Jetpack Compose + Dual Theme + EN/AM L10n"]
+        MQR["ZXing Core QR Generator + NotificationCompat"]
+        MWeb["In-App WebView (Chapa v2 Checkout & Trailers)"]
+    end
+
+    subgraph AdminCore["Admin Capabilities"]
+        AUI["Dashboard UI + Recharts + jsPDF / xlsx"]
+        AAPI["Next.js API Routes + Middleware Guard"]
+        ANotif["Realtime Notification Center"]
+    end
+
+    subgraph Supabase["Supabase Platform"]
+        Auth["Supabase Auth (Email, Phone & Google)"]
+        DB["PostgreSQL + Row Level Security"]
+        RT["Supabase Realtime (notifications)"]
+        Edge["Edge Function (chapa-webhook)"]
+    end
+
+    Chapa["Chapa v2 API (api.chapa.global/v2)"]
+
+    Mobile --- MobileCore
+    Admin --- AdminCore
+
+    Mobile -->|"Auth & Google ID Token"| Auth
+    Mobile -->|"PostgREST Queries & Upserts"| DB
+    Mobile -->|"Realtime Subscription"| RT
+    Mobile -->|"POST /v2/payments/hosted & Verify"| Chapa
+
+    Admin -->|"SSR Auth Session"| Auth
+    Admin -->|"Server API Route Queries & Mutations"| DB
+    Admin -->|"Realtime Subscription"| RT
+
+    Chapa -->|"Signed Webhook Callback"| Edge
+    Edge -->|"Update Payment Status"| DB
+```
+
+---
+
+## Core System Workflows
+
+### 1. Movie Booking, Chapa v2 Checkout & QR Ticket Workflow
+
+```mermaid
+sequenceDiagram
+    actor User as Customer
+    participant DB as Supabase PostgreSQL
+    participant Chapa as Chapa v2 Gateway
+    participant Hook as Edge Function chapa-webhook
+
+    User->>DB: Load movies, cinemas, showtimes & hall layout
+    DB-->>User: Return showtimes, hall config & reserved seats
+    User->>Chapa: POST /v2/payments/hosted (ETB minor units + merchant_reference)
+    Chapa-->>User: Return hosted checkout_url
+    User->>Chapa: Complete payment inside in-app WebView
+    Chapa-->>Hook: POST signed webhook event
+    Hook->>DB: Upsert payment record by chapa_tx_ref
+    Chapa-->>User: Redirect WebView to return_url
+    User->>Chapa: GET /v2/payments/{reference}/verify
+    Chapa-->>User: Status SUCCESS + chapa_reference
+    User->>DB: Upsert booking, ticket & payment records
+    User->>User: Generate QR ticket with ZXing Core
+    User->>DB: Emit USER and ADMIN notifications
+```
+
+### 2. Two-Way Real-Time Notification Workflow
+
+```mermaid
+sequenceDiagram
+    actor Customer as Customer
+    participant DB as Supabase Notifications & Realtime
+    actor Admin as Admin
+
+    Customer->>DB: Booking, snack order, review, or profile action
+    DB-->>Admin: Push ADMIN notification via Realtime + Toast + Bell badge
+    Admin->>DB: Update booking/payment/snack status or publish movie/showtime
+    DB-->>Customer: Push USER or CUSTOMERS notification via Realtime + 15s sync
+    Customer->>Customer: Show in-app banner + Android NotificationCompat tray alert
+```
+
+---
+
 ## Project Structure
 
 ```text
