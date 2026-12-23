@@ -239,10 +239,26 @@ fun CineTixMainApp() {
                     CineTixBottomBar(
                         currentRoute = currentRoute,
                         onNavigate = { destination ->
-                            navController.navigate(destination.route) {
-                                popUpTo(NavRoutes.HOME) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
+                            if (destination.route == NavRoutes.HOME) {
+                                val returnedHome = navController.popBackStack(
+                                    route = NavRoutes.HOME,
+                                    inclusive = false
+                                )
+                                if (!returnedHome) {
+                                    navController.navigate(NavRoutes.HOME) {
+                                        popUpTo(navController.graph.id) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            } else if (currentRoute != destination.route) {
+                                navController.navigate(destination.route) {
+                                    popUpTo(NavRoutes.HOME) {
+                                        inclusive = false
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             }
                         }
                     )
