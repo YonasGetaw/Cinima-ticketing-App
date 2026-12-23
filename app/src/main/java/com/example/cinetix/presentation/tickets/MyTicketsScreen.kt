@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.cinetix.core.components.TicketCard
+import com.example.cinetix.core.components.TicketDetailDialog
+import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.core.theme.l10n
 import com.example.cinetix.domain.model.Ticket
@@ -46,10 +49,23 @@ import com.example.cinetix.domain.model.TicketStatus
 fun MyTicketsScreen(
     tickets: List<Ticket>,
     modifier: Modifier = Modifier,
+    newlyConfirmedTicket: Ticket? = null,
+    onDismissConfirmedTicket: () -> Unit = {},
+    onNavigateSnacks: (() -> Unit)? = null,
     onNavigateHome: (() -> Unit)? = null
 ) {
     val extendedColors = MaterialTheme.extendedColors
     var selectedTab by remember { mutableStateOf(TicketStatus.UPCOMING) }
+
+    LaunchedEffect(Unit) {
+        CineTixContainer.movieRepository.fetchHomeData()
+    }
+
+    LaunchedEffect(newlyConfirmedTicket?.id) {
+        if (newlyConfirmedTicket != null) {
+            selectedTab = TicketStatus.UPCOMING
+        }
+    }
 
     val upcomingTickets = tickets.filter { it.status == TicketStatus.UPCOMING }
     val usedTickets = tickets.filter { it.status == TicketStatus.USED }
@@ -132,7 +148,7 @@ fun MyTicketsScreen(
                     )
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        items(upcomingTickets) { ticket ->
+                        items(upcomingTickets, key = { it.id }) { ticket ->
                             TicketCard(ticket = ticket)
                         }
                     }
@@ -148,7 +164,7 @@ fun MyTicketsScreen(
                     )
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        items(usedTickets) { ticket ->
+                        items(usedTickets, key = { it.id }) { ticket ->
                             TicketCard(ticket = ticket)
                         }
                     }
@@ -164,13 +180,27 @@ fun MyTicketsScreen(
                     )
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        items(cancelledTickets) { ticket ->
+                        items(cancelledTickets, key = { it.id }) { ticket ->
                             TicketCard(ticket = ticket)
                         }
                     }
                 }
             }
         }
+    }
+
+    newlyConfirmedTicket?.let { confirmedTicket ->
+        TicketDetailDialog(
+            ticket = confirmedTicket,
+            isJustConfirmed = true,
+            onDismiss = onDismissConfirmedTicket,
+            onOrderSnacksClick = onNavigateSnacks?.let { navigateToSnacks ->
+                {
+                    onDismissConfirmedTicket()
+                    navigateToSnacks()
+                }
+            }
+        )
     }
 }
 

@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,10 @@ fun SnackMenuScreen(
     val movieRepository = CineTixContainer.movieRepository
     val snacksList by movieRepository.snacks.collectAsStateWithLifecycle()
     val userTickets by movieRepository.userTickets.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        movieRepository.fetchHomeData()
+    }
     val activeTicket = remember(userTickets) {
         userTickets.firstOrNull { it.status == TicketStatus.UPCOMING }
     }

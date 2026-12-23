@@ -22,12 +22,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,9 +54,11 @@ import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.core.utils.ErrorContext
 import com.example.cinetix.core.utils.QrCodeGenerator
+import com.example.cinetix.core.utils.TicketActions
 import com.example.cinetix.core.utils.toUserFriendlyMessage
 import com.example.cinetix.data.api.PaymentRecordDto
 import com.example.cinetix.data.api.SnackOrderDto
+import com.example.cinetix.domain.model.Snack
 import com.example.cinetix.domain.model.SnackOrderItem
 import com.example.cinetix.domain.model.TicketStatus
 import com.example.cinetix.domain.model.User
@@ -77,6 +83,7 @@ fun SnackCartScreen(
     modifier: Modifier = Modifier,
     sharedCartQuantities: SnapshotStateMap<String, Int>? = null
 ) {
+    val context = LocalContext.current
     val extendedColors = MaterialTheme.extendedColors
     val coroutineScope = rememberCoroutineScope()
     val movieRepository = CineTixContainer.movieRepository
@@ -98,6 +105,8 @@ fun SnackCartScreen(
     var isInitiatingPayment by remember { mutableStateOf(false) }
     var paymentError by remember { mutableStateOf<String?>(null) }
     var activeChapaUrl by remember { mutableStateOf<String?>(null) }
+    var confirmedSnacksSnapshot by remember { mutableStateOf<List<Pair<Snack, Int>>>(emptyList()) }
+    var confirmedTotalEtb by remember { mutableDoubleStateOf(0.0) }
 
     val selectedSnacksList = cartQuantities.entries.mapNotNull { (id, qty) ->
         val snack = snacksSource.firstOrNull { it.id == id }
@@ -197,27 +206,27 @@ fun SnackCartScreen(
 
         if (linkedTicket != null) {
             movieRepository.attachSnacksToBookingRef(linkedTicket.bookingReference, snackOrderItems)
-            try {
-                val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
-                }
-                CineTixContainer.supabaseClient.from("payments").upsert(
-                    PaymentRecordDto(
-                        bookingReference = linkedTicket.bookingReference,
-                        chapaTxRef = orderRef,
-                        amountEtb = totalAmountEtb,
-                        currency = "ETB",
-                        paymentMethod = "CHAPA",
-                        status = "SUCCESS",
-                        chapaReference = chapaRef ?: orderRef,
-                        paidAt = isoFormat.format(Date())
-                    )
-                ) {
-                    onConflict = "chapa_tx_ref"
-                }
-            } catch (e: Exception) {
-                Log.w("SnackCart", "Payment log notice for snack order: ${e.message}")
+        }
+        try {
+            val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
             }
+            CineTixContainer.supabaseClient.from("payments").upsert(
+                PaymentRecordDto(
+                    bookingReference = linkedTicket?.bookingReference ?: orderRef,
+                    chapaTxRef = orderRef,
+                    amountEtb = totalAmountEtb,
+                    currency = "ETB",
+                    paymentMethod = "CHAPA",
+                    status = "SUCCESS",
+                    chapaReference = chapaRef ?: orderRef,
+                    paidAt = isoFormat.format(Date())
+                )
+            ) {
+                onConflict = "chapa_tx_ref"
+            }
+        } catch (e: Exception) {
+            Log.w("SnackCart", "Payment log notice for snack order: ${e.message}")
         }
 
         movieRepository.addNotification(
@@ -233,6 +242,8 @@ fun SnackCartScreen(
             referenceId = orderRef
         )
 
+        confirmedSnacksSnapshot = selectedSnacksList
+        confirmedTotalEtb = totalAmountEtb
         activeChapaUrl = null
         cartQuantities.clear()
         isConfirmed = true
@@ -565,7 +576,9 @@ fun SnackCartScreen(
                 )
             }
 
-            val itemsLine = selectedSnacksList.joinToString(", ") { (snack, qty) -> "${qty}x ${snack.name}" }
+            val receiptSnacks = confirmedSnacksSnapshot.ifEmpty { selectedSnacksList }
+            val receiptTotalEtb = if (confirmedTotalEtb > 0.0) confirmedTotalEtb else totalAmountEtb
+            val itemsLine = receiptSnacks.joinToString(", ") { (snack, qty) -> "${qty}x ${snack.name}" }
             val qrPayload = """
                 CINETIX SNACK VOUCHER
                 Order: $orderRef ($orderNumber)
@@ -573,7 +586,7 @@ fun SnackCartScreen(
                 Cinema: ${linkedTicket?.cinemaName ?: "Cinema Snack Counter"}
                 Delivery: $effectiveDeliveryLabel
                 Items: $itemsLine
-                Total Paid: ${totalAmountEtb.toInt()} ETB
+                Total Paid: ${receiptTotalEtb.toInt()} ETB
             """.trimIndent()
             val qrBitmap = remember(qrPayload) { QrCodeGenerator.generateCleanQrCode(qrPayload, 512) }
 
@@ -640,6 +653,15 @@ fun SnackCartScreen(
                     }
                 }
 
+                if (itemsLine.isNotBlank()) {
+                    Text(
+                        text = "$itemsLine · ${receiptTotalEtb.toInt()} ETB",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = extendedColors.goldPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
                 Text(
                     text = if (linkedTicket != null) {
                         "Show this QR code at the ${linkedTicket.cinemaName} snack counter or to your seat attendant."
@@ -650,6 +672,63 @@ fun SnackCartScreen(
                     color = extendedColors.onSurfaceMuted,
                     textAlign = TextAlign.Center
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(1.dp, extendedColors.border, RoundedCornerShape(10.dp))
+                            .clickable {
+                                TicketActions.saveTicketQr(context, qrBitmap, orderRef)
+                            }
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Download,
+                            contentDescription = null,
+                            tint = extendedColors.goldPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = " Save QR",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(1.dp, extendedColors.border, RoundedCornerShape(10.dp))
+                            .clickable {
+                                TicketActions.shareTicket(context, qrPayload, orderRef)
+                            }
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = null,
+                            tint = extendedColors.goldPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = " Share",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
             }
 
             if (linkedTicket != null) {

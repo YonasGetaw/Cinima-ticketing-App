@@ -66,6 +66,8 @@ fun TicketDetailDialog(
     ticket: Ticket,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    isJustConfirmed: Boolean = false,
+    onOrderSnacksClick: (() -> Unit)? = null,
     onDownloadClick: (() -> Unit)? = null,
     onShareClick: (() -> Unit)? = null
 ) {
@@ -142,6 +144,38 @@ fun TicketDetailDialog(
                     }
                 }
 
+                if (isJustConfirmed) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(extendedColors.success.copy(alpha = 0.12f))
+                            .border(1.dp, extendedColors.success.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = extendedColors.success,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Booking Confirmed!",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Show this QR code at the cinema gate counter.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extendedColors.onSurfaceMuted
+                            )
+                        }
+                    }
+                }
+
                 // Movie Banner & Basic Info Header Card
                 Row(
                     modifier = Modifier
@@ -208,6 +242,11 @@ fun TicketDetailDialog(
                         )
                     }
 
+                    val (statusTint, statusMessage) = when (ticket.status) {
+                        TicketStatus.UPCOMING -> extendedColors.success to "Scan at gate counter to enter cinema"
+                        TicketStatus.USED -> extendedColors.onSurfaceMuted to "Checked in — ticket already used"
+                        TicketStatus.CANCELLED -> extendedColors.error to "Ticket cancelled"
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -215,11 +254,11 @@ fun TicketDetailDialog(
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = extendedColors.success,
+                            tint = statusTint,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Scan at gate counter to enter cinema",
+                            text = statusMessage,
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = Color(0xFF18181B)
                         )
@@ -457,7 +496,7 @@ fun TicketDetailDialog(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Save Ticket",
+                                text = "Save QR",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
@@ -494,6 +533,36 @@ fun TicketDetailDialog(
                                 text = "Share QR",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                if (isJustConfirmed && onOrderSnacksClick != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(1.dp, extendedColors.goldPrimary.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                            .clickable(onClick = onOrderSnacksClick)
+                            .padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Fastfood,
+                                contentDescription = null,
+                                tint = extendedColors.goldPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Add Cinema Snacks",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = extendedColors.goldPrimary
                             )
                         }
                     }

@@ -13,7 +13,7 @@ object QrCodeGenerator {
         if (text.isBlank()) return null
         return try {
             val hints = mapOf(
-                EncodeHintType.MARGIN to 1,
+                EncodeHintType.MARGIN to 4,
                 EncodeHintType.CHARACTER_SET to "UTF-8",
                 EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M
             )

@@ -32,6 +32,7 @@ import com.example.cinetix.domain.model.TicketStatus
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -83,7 +84,10 @@ class SupabaseMovieRepositoryImpl(
     override val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
     override fun addTicket(ticket: Ticket) {
-        _userTickets.value = listOf(ticket) + _userTickets.value
+        val remaining = _userTickets.value.filterNot {
+            it.bookingReference == ticket.bookingReference || it.id == ticket.id
+        }
+        _userTickets.value = listOf(ticket) + remaining
     }
 
     override fun attachSnacksToBookingRef(bookingRef: String, snacks: List<SnackOrderItem>) {
@@ -236,61 +240,75 @@ class SupabaseMovieRepositoryImpl(
             val currentAuthUser = supabaseClient.auth.currentUserOrNull()
             if (currentAuthUser != null) {
                 val userBookings = supabaseClient.from("bookings")
-                    .select { filter { eq("user_id", currentAuthUser.id) } }
+                    .select {
+                        filter { eq("user_id", currentAuthUser.id) }
+                        order("created_at", Order.DESCENDING)
+                    }
                     .decodeList<BookingDto>()
 
-                val bookingByRef = userBookings
-                    .mapNotNull { booking ->
-                        booking.bookingReference?.let { ref -> ref to booking }
-                    }
-                    .toMap()
-                val userRefs = bookingByRef.keys.toList()
+                val userRefs = userBookings.mapNotNull { it.bookingReference?.takeIf { ref -> ref.isNotBlank() } }.distinct()
 
                 if (userRefs.isNotEmpty()) {
-                    val ticketDtos = supabaseClient.from("tickets")
-                        .select { filter { isIn("booking_reference", userRefs) } }
-                        .decodeList<TicketDto>()
+                    val ticketDtos = try {
+                        supabaseClient.from("tickets")
+                            .select {
+                                filter { isIn("booking_reference", userRefs) }
+                                order("created_at", Order.DESCENDING)
+                            }
+                            .decodeList<TicketDto>()
+                    } catch (e: Exception) {
+                        Log.w("SupabaseMovieRepo", "Could not query tickets table, using bookings fallback: ${e.message}")
+                        emptyList()
+                    }
 
+                    val ticketByRef = ticketDtos
+                        .mapNotNull { dto -> dto.bookingReference?.let { ref -> ref to dto } }
+                        .toMap()
                     val showtimeById = parsedShowtimes.associateBy { it.id }
                     val cinemaById = parsedDomainCinemas.associateBy { it.id }
                     val moviesByTitle = _movies.value.associateBy { it.title.lowercase() }
 
-                    val parsedTickets = ticketDtos.mapIndexed { idx, dto ->
-                        val ref = dto.bookingReference ?: "CTX-100$idx"
-                        val booking = bookingByRef[ref]
-                        val showtime = booking?.showtimeId?.let { showtimeById[it] }
+                    val parsedTickets = userBookings.mapIndexedNotNull { idx, booking ->
+                        val ref = booking.bookingReference?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+                        val dto = ticketByRef[ref]
+                        val showtime = booking.showtimeId?.let { showtimeById[it] }
                         val cinema = showtime?.cinemaId?.let { cinemaById[it] }
                         val movie = _movies.value.firstOrNull { it.id == showtime?.movieId }
-                            ?: dto.movieTitle?.let { moviesByTitle[it.lowercase()] }
+                            ?: dto?.movieTitle?.let { moviesByTitle[it.lowercase()] }
 
-                        val paymentStatus = booking?.paymentStatus?.trim()?.uppercase() ?: "CONFIRMED"
+                        val paymentStatus = booking.paymentStatus?.trim()?.uppercase() ?: "CONFIRMED"
                         val ticketStatus = when {
                             paymentStatus == "CANCELLED" || paymentStatus == "REFUNDED" -> TicketStatus.CANCELLED
-                            dto.isValid == false -> TicketStatus.USED
+                            dto?.isValid == false -> TicketStatus.USED
                             else -> TicketStatus.UPCOMING
                         }
 
-                        val seatsText = dto.seatsSummary ?: booking?.seatsSummary ?: ""
+                        val seatsText = dto?.seatsSummary?.ifBlank { null } ?: booking.seatsSummary ?: ""
                         val seatCount = seatsText.split(",").count { it.isNotBlank() }.coerceAtLeast(1)
 
-                        Ticket(
-                            id = dto.id ?: "tkt_$idx",
+                        val built = Ticket(
+                            id = dto?.id ?: booking.id ?: "tkt_$idx",
                             bookingReference = ref,
-                            movieTitle = dto.movieTitle ?: movie?.title ?: "Movie Ticket",
+                            movieTitle = dto?.movieTitle?.ifBlank { null } ?: movie?.title ?: "Movie Ticket",
                             movieTitleAmharic = movie?.titleAmharic,
-                            cinemaName = dto.cinemaName ?: cinema?.name ?: "Cinema",
+                            cinemaName = dto?.cinemaName?.ifBlank { null } ?: cinema?.name ?: "Cinema",
                             cinemaLocation = cinema?.locationName ?: "Addis Ababa",
-                            date = dto.date ?: showtime?.date ?: "",
-                            time = dto.time ?: showtime?.time ?: "",
+                            date = dto?.date?.ifBlank { null } ?: showtime?.date ?: "",
+                            time = dto?.time?.ifBlank { null } ?: showtime?.time ?: "",
                             hall = showtime?.let { "${it.hallName} · ${it.format}" } ?: "Hall 1",
                             seatsSummary = seatsText,
                             ticketCountText = if (seatCount > 1) "$seatCount Tickets" else "1 Ticket",
-                            totalPriceEtb = dto.totalPriceEtb ?: booking?.totalPriceEtb ?: 0.0,
-                            qrCodeData = dto.qrCodeData?.ifBlank { "CINETIX:$ref" } ?: "CINETIX:$ref",
+                            totalPriceEtb = dto?.totalPriceEtb ?: booking.totalPriceEtb ?: 0.0,
+                            qrCodeData = dto?.qrCodeData?.ifBlank { null } ?: "CINETIX:$ref",
                             posterUrl = movie?.posterUrl ?: "",
                             status = ticketStatus,
-                            isValid = dto.isValid ?: (ticketStatus == TicketStatus.UPCOMING)
+                            isValid = dto?.isValid ?: (ticketStatus == TicketStatus.UPCOMING)
                         )
+                        if (dto?.qrCodeData.isNullOrBlank()) {
+                            built.copy(qrCodeData = built.fullQrScanPayload)
+                        } else {
+                            built
+                        }
                     }
                     _userTickets.value = parsedTickets
                     hasSuccess = true
@@ -301,8 +319,7 @@ class SupabaseMovieRepositoryImpl(
                 _userTickets.value = emptyList()
             }
         } catch (e: Exception) {
-            Log.e("SupabaseMovieRepo", "Error fetching tickets table: ${e.message}", e)
-            _userTickets.value = emptyList()
+            Log.e("SupabaseMovieRepo", "Error fetching user bookings/tickets: ${e.message}", e)
         }
 
         // 5. Fetch Snacks from Supabase 'snacks' table

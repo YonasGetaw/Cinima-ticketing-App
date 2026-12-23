@@ -1,5 +1,7 @@
 package com.example.cinetix.domain.model
 
+import kotlin.math.roundToInt
+
 import com.example.cinetix.core.components.SeatItem
 
 data class MovieCastMember(
@@ -122,7 +124,7 @@ data class Ticket(
                 Cinema: $cinemaName ($cinemaLocation)
                 Showtime: $date @ $time ($hall)
                 Seats: $seatsSummary ($ticketCountText)
-                Total Paid: ${totalPriceEtb.toInt()} ETB$snacksStr
+                Total Paid: ${totalPriceEtb.roundToInt()} ETB$snacksStr
                 Status: ${status.name}
             """.trimIndent()
         }

@@ -25,6 +25,7 @@ import com.example.cinetix.domain.model.Cinema
 import com.example.cinetix.domain.model.Movie
 import com.example.cinetix.domain.model.PaymentType
 import com.example.cinetix.domain.model.Showtime
+import com.example.cinetix.domain.model.Ticket
 import com.example.cinetix.presentation.auth.AuthViewModel
 import com.example.cinetix.presentation.auth.ForgotPasswordScreen
 import com.example.cinetix.presentation.auth.LoginScreen
@@ -104,6 +105,7 @@ fun CineTixNavGraph(
     var activeChapaUrl by remember { mutableStateOf("") }
     var isInitiatingPayment by remember { mutableStateOf(false) }
     var paymentInitError by remember { mutableStateOf<String?>(null) }
+    var newlyConfirmedTicket by remember { mutableStateOf<Ticket?>(null) }
 
     val userTickets by movieRepository.userTickets.collectAsStateWithLifecycle()
 
@@ -220,6 +222,11 @@ fun CineTixNavGraph(
         composable(NavRoutes.TICKETS) {
             MyTicketsScreen(
                 tickets = userTickets,
+                newlyConfirmedTicket = newlyConfirmedTicket,
+                onDismissConfirmedTicket = { newlyConfirmedTicket = null },
+                onNavigateSnacks = {
+                    navController.navigate(NavRoutes.SNACKS)
+                },
                 onNavigateHome = {
                     navController.navigate(NavRoutes.HOME) {
                         popUpTo(NavRoutes.HOME) { inclusive = true }
@@ -399,6 +406,7 @@ fun CineTixNavGraph(
                         if (ticketResult.isSuccess) {
                             val newTicket = ticketResult.getOrThrow()
                             movieRepository.addTicket(newTicket)
+                            newlyConfirmedTicket = newTicket
                             movieRepository.addNotification(
                                 title = "Ticket Confirmed",
                                 message = "Your booking $txRef for ${newTicket.movieTitle} (${newTicket.seatsSummary}) is confirmed.",
