@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
@@ -52,11 +53,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.cinetix.core.components.CineTixPullToRefreshBox
 import com.example.cinetix.core.components.SnackCard
 import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.domain.model.Snack
 import com.example.cinetix.domain.model.TicketStatus
+import kotlinx.coroutines.launch
 
 @Composable
 fun SnackMenuScreen(
@@ -81,6 +84,8 @@ fun SnackMenuScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
     var localOrderOption by remember(selectedOrderOption) { mutableStateOf(selectedOrderOption) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     val categories = remember(snacksList) {
         val dynamicCats = snacksList.map { it.category.trim() }.filter { it.isNotBlank() }.distinct()
@@ -105,13 +110,29 @@ fun SnackMenuScreen(
     }
     val totalAmountEtb = cartItemsList.sumOf { (snack, qty) -> snack.priceEtb * qty }
 
-    LazyColumn(
+    CineTixPullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            if (!isRefreshing) {
+                coroutineScope.launch {
+                    isRefreshing = true
+                    try {
+                        movieRepository.fetchHomeData()
+                    } finally {
+                        isRefreshing = false
+                    }
+                }
+            }
+        },
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+            .background(MaterialTheme.colorScheme.background)
     ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
         // Top Header
         item {
             Row(
@@ -501,6 +522,7 @@ fun SnackMenuScreen(
                     }
                 }
             }
+        }
         }
     }
 }

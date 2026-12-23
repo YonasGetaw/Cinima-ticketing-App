@@ -32,6 +32,10 @@ class HomeViewModel(
         }
     }
 
+    suspend fun refreshSync() {
+        movieRepository.fetchHomeData()
+    }
+
     class Factory(
         private val repository: MovieRepository = CineTixContainer.movieRepository
     ) : ViewModelProvider.Factory {

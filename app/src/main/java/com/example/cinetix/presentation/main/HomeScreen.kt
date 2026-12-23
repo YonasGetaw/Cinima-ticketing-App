@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.example.cinetix.core.components.CineTixPullToRefreshBox
 import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.components.YouTubeTrailerDialog
 import com.example.cinetix.core.theme.extendedColors
@@ -69,6 +71,7 @@ import com.example.cinetix.domain.model.Movie
 import com.example.cinetix.domain.model.PopularCinema
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
@@ -102,6 +105,8 @@ fun HomeScreen(
     var currentHeroIndex by remember { mutableIntStateOf(0) }
     var seeAllCategoryTitle by remember { mutableStateOf<String?>(null) }
     var showTrailerMovie by remember { mutableStateOf<Movie?>(null) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     val categories = listOf("All", "Ethiopian Movies", "Hollywood", "Bollywood", "Action", "Drama", "Comedy")
     val languages = remember(liveMovies) {
@@ -134,14 +139,31 @@ fun HomeScreen(
         }
     }
 
-    Column(
+    CineTixPullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            if (!isRefreshing) {
+                coroutineScope.launch {
+                    isRefreshing = true
+                    try {
+                        viewModel.refreshSync()
+                    } finally {
+                        isRefreshing = false
+                    }
+                }
+            }
+        },
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
         // 1. Featured Hero Banner Carousel
         if (searchQuery.isEmpty() && currentHero != null) {
             Box(
@@ -520,6 +542,7 @@ fun HomeScreen(
                     }
                 }
             }
+        }
         }
     }
 

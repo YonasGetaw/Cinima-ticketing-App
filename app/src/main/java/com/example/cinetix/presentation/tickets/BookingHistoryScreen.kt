@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Fastfood
@@ -35,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.cinetix.core.components.CineTixPullToRefreshBox
 import com.example.cinetix.core.components.TicketDetailDialog
 import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.extendedColors
@@ -53,6 +57,7 @@ import com.example.cinetix.core.theme.l10n
 import com.example.cinetix.core.utils.QrCodeGenerator
 import com.example.cinetix.domain.model.Ticket
 import com.example.cinetix.domain.model.TicketStatus
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -65,6 +70,8 @@ fun BookingHistoryScreen(
     var selectedTab by remember { mutableStateOf(0) } // 0 = Active Bookings, 1 = Past History
     var searchQuery by remember { mutableStateOf("") }
     var selectedTicketForDetail by remember { mutableStateOf<Ticket?>(null) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         CineTixContainer.movieRepository.fetchHomeData()
@@ -193,17 +200,39 @@ fun BookingHistoryScreen(
         }
 
         // List Content
-        if (currentList.isEmpty()) {
-            EmptyBookingState(
-                isHistory = selectedTab == 1
-            )
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(currentList, key = { it.id }) { ticket ->
-                    BookingCardItem(
-                        ticket = ticket,
-                        onClick = { selectedTicketForDetail = ticket }
-                    )
+        CineTixPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (!isRefreshing) {
+                    coroutineScope.launch {
+                        isRefreshing = true
+                        try {
+                            CineTixContainer.movieRepository.fetchHomeData()
+                        } finally {
+                            isRefreshing = false
+                        }
+                    }
+                }
+            },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            if (currentList.isEmpty()) {
+                EmptyBookingState(
+                    isHistory = selectedTab == 1
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(currentList, key = { it.id }) { ticket ->
+                        BookingCardItem(
+                            ticket = ticket,
+                            onClick = { selectedTicketForDetail = ticket }
+                        )
+                    }
                 }
             }
         }
@@ -391,6 +420,7 @@ private fun EmptyBookingState(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
