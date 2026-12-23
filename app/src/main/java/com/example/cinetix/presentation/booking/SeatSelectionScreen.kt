@@ -34,6 +34,7 @@ import com.example.cinetix.core.components.CineTixIconButton
 import com.example.cinetix.core.components.PrimaryButton
 import com.example.cinetix.core.components.SeatGrid
 import com.example.cinetix.core.components.SeatItem
+import com.example.cinetix.core.components.SeatStatus
 import com.example.cinetix.core.di.CineTixContainer
 import com.example.cinetix.core.theme.extendedColors
 import com.example.cinetix.core.utils.ErrorContext
@@ -112,10 +113,18 @@ fun SeatSelectionScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "${cinema.name} • ${showtime.hallName} • ${showtime.time}",
+                    text = "${cinema.name} • ${showtime.hallName} (${showtime.format}) • ${showtime.time}",
                     style = MaterialTheme.typography.bodySmall,
                     color = extendedColors.onSurfaceMuted
                 )
+                if (!isLoading && seats.isNotEmpty()) {
+                    val availableCount = seats.count { it.status == SeatStatus.AVAILABLE || it.status == SeatStatus.VIP }
+                    Text(
+                        text = "$availableCount seats available",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = extendedColors.goldPrimary
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.size(40.dp))

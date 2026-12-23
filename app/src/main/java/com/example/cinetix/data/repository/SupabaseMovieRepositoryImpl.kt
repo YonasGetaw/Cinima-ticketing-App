@@ -418,8 +418,9 @@ class SupabaseMovieRepositoryImpl(
                 emptyList()
             }
 
+            val cleanHallName = hallName.trim()
             val matchedHall = hallsForCinema.firstOrNull {
-                it.name?.equals(hallName, ignoreCase = true) == true
+                it.name?.trim()?.equals(cleanHallName, ignoreCase = true) == true
             } ?: hallsForCinema.firstOrNull()
 
             val rowsCount = (matchedHall?.rowsCount ?: 8).coerceIn(1, 20)

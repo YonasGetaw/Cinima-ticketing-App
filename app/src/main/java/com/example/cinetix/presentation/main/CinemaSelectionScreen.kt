@@ -99,8 +99,14 @@ fun CinemaSelectionScreen(
     modifier: Modifier = Modifier
 ) {
     val extendedColors = MaterialTheme.extendedColors
-    val liveCinemas by CineTixContainer.movieRepository.cinemas.collectAsStateWithLifecycle()
-    val liveShowtimes by CineTixContainer.movieRepository.showtimes.collectAsStateWithLifecycle()
+    val movieRepository = CineTixContainer.movieRepository
+    val liveCinemas by movieRepository.cinemas.collectAsStateWithLifecycle()
+    val liveShowtimes by movieRepository.showtimes.collectAsStateWithLifecycle()
+    val isRepoLoading by movieRepository.isLoading.collectAsStateWithLifecycle()
+
+    LaunchedEffect(movie.id) {
+        movieRepository.fetchHomeData()
+    }
 
     val movieShowtimes = remember(liveShowtimes, movie.id) {
         liveShowtimes.filter { it.movieId == movie.id }
@@ -113,12 +119,30 @@ fun CinemaSelectionScreen(
     var selectedCinema by remember { mutableStateOf<Cinema?>(null) }
     var selectedShowtime by remember { mutableStateOf<Showtime?>(null) }
 
-    LaunchedEffect(liveCinemas, movieShowtimes, selectedDate) {
-        if (selectedCinema == null && liveCinemas.isNotEmpty()) {
-            val preferred = liveCinemas.firstOrNull { cinema ->
-                movieShowtimes.any { it.cinemaId == cinema.id && it.date == selectedDate }
-            } ?: liveCinemas.first()
-            selectedCinema = preferred
+    val cinemasForDate = remember(liveCinemas, movieShowtimes, selectedDate) {
+        liveCinemas.filter { cinema ->
+            movieShowtimes.any { it.cinemaId == cinema.id && it.date == selectedDate }
+        }
+    }
+
+    val displayedCinemas = remember(cinemasForDate, liveCinemas, movieShowtimes) {
+        if (cinemasForDate.isNotEmpty()) {
+            cinemasForDate
+        } else {
+            liveCinemas.filter { cinema ->
+                movieShowtimes.any { it.cinemaId == cinema.id }
+            }
+        }
+    }
+
+    LaunchedEffect(displayedCinemas, selectedDate, movieShowtimes) {
+        val currentId = selectedCinema?.id
+        val currentHasSlots = currentId != null && movieShowtimes.any {
+            it.cinemaId == currentId && it.date == selectedDate
+        }
+        if (!currentHasSlots) {
+            selectedCinema = displayedCinemas.firstOrNull()
+            selectedShowtime = null
         }
     }
 
@@ -152,34 +176,36 @@ fun CinemaSelectionScreen(
         }
 
         // Date Strip Picker
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Date",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onBackground
-            )
+        if (movieShowtimes.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Date",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(dateOptions, key = { it.isoDate }) { option ->
-                    val isSelected = selectedDate == option.isoDate
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelected) extendedColors.goldPrimary else MaterialTheme.colorScheme.surface)
-                            .border(1.dp, if (isSelected) extendedColors.goldPrimary else extendedColors.border, RoundedCornerShape(12.dp))
-                            .clickable {
-                                selectedDate = option.isoDate
-                                selectedShowtime = null
-                            }
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                    ) {
-                        Text(
-                            text = option.label,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                        )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(dateOptions, key = { it.isoDate }) { option ->
+                        val isSelected = selectedDate == option.isoDate
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isSelected) extendedColors.goldPrimary else MaterialTheme.colorScheme.surface)
+                                .border(1.dp, if (isSelected) extendedColors.goldPrimary else extendedColors.border, RoundedCornerShape(12.dp))
+                                .clickable {
+                                    selectedDate = option.isoDate
+                                    selectedShowtime = null
+                                }
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             }
@@ -193,15 +219,36 @@ fun CinemaSelectionScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
 
-            if (liveCinemas.isEmpty()) {
+            if (movieShowtimes.isEmpty() && !isRepoLoading) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, extendedColors.border, RoundedCornerShape(14.dp))
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "No showtimes scheduled yet",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${movie.title} has no active cinema showtimes configured yet. Schedule a showtime in CineTix Admin to enable seat booking.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extendedColors.onSurfaceMuted
+                    )
+                }
+            } else if (displayedCinemas.isEmpty() && !isRepoLoading) {
                 Text(
-                    text = "No cinemas available yet.",
+                    text = "No cinemas available for this movie.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = extendedColors.onSurfaceMuted
                 )
             }
 
-            liveCinemas.forEach { cinema ->
+            displayedCinemas.forEach { cinema ->
                 val isSelected = selectedCinema?.id == cinema.id
                 val cinemaShowtimes = remember(cinema.id, selectedDate, movieShowtimes) {
                     movieShowtimes
