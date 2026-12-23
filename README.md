@@ -3,7 +3,7 @@
 CineTix is a cinema ticketing and operations platform consisting of a customer **Android mobile application** and a web **Admin Dashboard**, backed by **Supabase** and **Chapa v2**.
 
 - **Live Admin Dashboard:** https://cinetex.netlify.app
-- **GitHub Repository:** https://github.com/YonasGetaw/Cinima-ticketing-App
+
 
 ---
 
