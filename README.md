@@ -4,6 +4,12 @@ CineTix is a cinema ticketing and operations platform consisting of a customer *
 
 - **Live Admin Dashboard:** https://cinetex.netlify.app
 
+### Test Accounts (For Validation)
+
+| App | Email | Password | Role |
+|---|---|---|---|
+| **Mobile App** (`Cinima-ticketing-App`) | `letakasahun2@gmail.com` | `123456` | Customer |
+| **Admin Dashboard** (`cinetex.netlify.app`) | `admin@gmail.com` | `Admin@123` | Admin |
 
 ---
 
