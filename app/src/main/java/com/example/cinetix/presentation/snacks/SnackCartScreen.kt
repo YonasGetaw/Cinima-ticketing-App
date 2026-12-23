@@ -226,6 +226,12 @@ fun SnackCartScreen(
             type = "SNACK",
             referenceId = orderRef
         )
+        movieRepository.addAdminNotification(
+            title = "New Snack Order",
+            message = "Order $orderRef ($itemsSummary · ${totalAmountEtb.toInt()} ETB) placed.",
+            type = "SNACK",
+            referenceId = orderRef
+        )
 
         activeChapaUrl = null
         cartQuantities.clear()

@@ -374,40 +374,7 @@ class SupabaseMovieRepositoryImpl(
         }
 
         // 6. Fetch Notifications from Supabase 'notifications' table (user-scoped + ALL / CUSTOMERS)
-        try {
-            val currentAuthUserId = supabaseClient.auth.currentUserOrNull()?.id
-            val notificationDtos = supabaseClient.from("notifications").select().decodeList<NotificationDto>()
-            val customerNotifications = notificationDtos
-                .filter { dto ->
-                    val audience = dto.targetAudience?.trim()?.uppercase()
-                    val isForCurrentUser = currentAuthUserId != null && dto.userId == currentAuthUserId
-                    val isBroadcast = dto.userId.isNullOrBlank() &&
-                        (audience.isNullOrBlank() || audience == "ALL" || audience == "CUSTOMERS")
-                    isForCurrentUser || isBroadcast
-                }
-                .sortedByDescending { it.createdAt ?: "" }
-
-            if (customerNotifications.isNotEmpty()) {
-                val parsedNotifications = customerNotifications.mapIndexed { idx, dto ->
-                    NotificationItem(
-                        id = dto.id ?: "ntf_$idx",
-                        title = dto.title ?: "Notification",
-                        message = dto.message ?: "Update from CineTix",
-                        timestamp = formatNotificationTimestamp(dto.createdAt),
-                        isRead = dto.isRead ?: false,
-                        type = dto.type ?: "GENERAL",
-                        referenceId = dto.referenceId
-                    )
-                }
-                _notifications.value = parsedNotifications
-                hasSuccess = true
-            } else {
-                _notifications.value = emptyList()
-            }
-        } catch (e: Exception) {
-            Log.e("SupabaseMovieRepo", "Error fetching notifications table: ${e.message}", e)
-            _notifications.value = emptyList()
-        }
+        refreshNotifications().onSuccess { hasSuccess = true }
 
         // 7. Fetch User Favorites from Supabase 'user_favorites' table
         try {
@@ -610,6 +577,20 @@ class SupabaseMovieRepositoryImpl(
             _movies.value = _movies.value.map { if (it.id == movieId) it.copy(rating = avgRating) else it }
             _heroSlides.value = _heroSlides.value.map { if (it.id == movieId) it.copy(rating = avgRating) else it }
 
+            val movieTitle = _movies.value.firstOrNull { it.id == movieId }?.title ?: "Movie"
+            addNotification(
+                title = "Review Published",
+                message = "Thank you for rating $movieTitle (${rating}★).",
+                type = "MOVIE",
+                referenceId = movieId
+            )
+            addAdminNotification(
+                title = "New Movie Review",
+                message = "$userName rated $movieTitle (${rating}★).",
+                type = "REVIEW",
+                referenceId = movieId
+            )
+
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e("SupabaseMovieRepo", "Error submitting review: ${e.message}", e)
@@ -658,6 +639,39 @@ class SupabaseMovieRepositoryImpl(
         }
     }
 
+    override suspend fun refreshNotifications(): Result<Unit> {
+        return try {
+            val currentAuthUserId = supabaseClient.auth.currentUserOrNull()?.id
+            val notificationDtos = supabaseClient.from("notifications").select().decodeList<NotificationDto>()
+            val customerNotifications = notificationDtos
+                .filter { dto ->
+                    val audience = dto.targetAudience?.trim()?.uppercase()
+                    val isForCurrentUser = currentAuthUserId != null && dto.userId == currentAuthUserId
+                    val isBroadcast = dto.userId.isNullOrBlank() &&
+                        (audience.isNullOrBlank() || audience == "ALL" || audience == "CUSTOMERS")
+                    isForCurrentUser || isBroadcast
+                }
+                .sortedByDescending { it.createdAt ?: "" }
+
+            val parsedNotifications = customerNotifications.mapIndexed { idx, dto ->
+                NotificationItem(
+                    id = dto.id ?: "ntf_$idx",
+                    title = dto.title ?: "Notification",
+                    message = dto.message ?: "Update from CineTix",
+                    timestamp = formatNotificationTimestamp(dto.createdAt),
+                    isRead = dto.isRead ?: false,
+                    type = dto.type ?: "GENERAL",
+                    referenceId = dto.referenceId
+                )
+            }
+            _notifications.value = parsedNotifications
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("SupabaseMovieRepo", "Error refreshing notifications: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
     override suspend fun addNotification(
         title: String,
         message: String,
@@ -695,6 +709,34 @@ class SupabaseMovieRepositoryImpl(
             }
         } catch (e: Exception) {
             Log.w("SupabaseMovieRepo", "Could not persist notification to Supabase: ${e.message}")
+        }
+    }
+
+    override suspend fun addAdminNotification(
+        title: String,
+        message: String,
+        type: String,
+        referenceId: String?
+    ) {
+        val notifId = "ntf_" + UUID.randomUUID().toString().take(8)
+        try {
+            supabaseClient.from("notifications").upsert(
+                NotificationDto(
+                    id = notifId,
+                    userId = null,
+                    title = title,
+                    message = message,
+                    targetAudience = "ADMIN",
+                    type = type,
+                    referenceId = referenceId,
+                    isRead = false,
+                    createdAt = currentIsoTimestamp()
+                )
+            ) {
+                onConflict = "id"
+            }
+        } catch (e: Exception) {
+            Log.w("SupabaseMovieRepo", "Could not persist admin notification to Supabase: ${e.message}")
         }
     }
 

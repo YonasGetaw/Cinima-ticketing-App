@@ -606,6 +606,20 @@ fun ProfileScreen(
                         viewModel.saveProfileToSupabase(updatedUser) { success ->
                             if (success) {
                                 Toast.makeText(context, "Profile saved & pushed to Supabase!", Toast.LENGTH_SHORT).show()
+                                coroutineScope.launch {
+                                    movieRepository.addNotification(
+                                        title = "Profile Updated",
+                                        message = "Your CineTix profile details were saved.",
+                                        type = "PROFILE",
+                                        referenceId = updatedUser.id
+                                    )
+                                    movieRepository.addAdminNotification(
+                                        title = "Customer Profile Updated",
+                                        message = "${updatedUser.fullName} updated their profile.",
+                                        type = "PROFILE",
+                                        referenceId = updatedUser.id
+                                    )
+                                }
                             } else {
                                 Toast.makeText(context, "Profile updated locally.", Toast.LENGTH_SHORT).show()
                             }

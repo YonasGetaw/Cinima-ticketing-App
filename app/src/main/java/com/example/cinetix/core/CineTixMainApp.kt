@@ -1,5 +1,10 @@
 package com.example.cinetix.core
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -55,8 +61,14 @@ import com.example.cinetix.core.theme.AppLanguage
 import com.example.cinetix.core.theme.AppThemeMode
 import com.example.cinetix.core.theme.CineTixTheme
 import com.example.cinetix.core.theme.extendedColors
+import com.example.cinetix.core.utils.CineTixNotificationHelper
 import com.example.cinetix.navigation.CineTixNavGraph
 import com.example.cinetix.navigation.NavRoutes
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 @Composable
@@ -70,6 +82,7 @@ fun CineTixMainApp() {
     val currentLanguage by themePreferences.language.collectAsState(initial = AppLanguage.ENGLISH)
 
     val liveNotifications by CineTixContainer.movieRepository.notifications.collectAsStateWithLifecycle()
+    val isRepoLoading by CineTixContainer.movieRepository.isLoading.collectAsStateWithLifecycle()
     val liveCinemas by CineTixContainer.movieRepository.cinemas.collectAsStateWithLifecycle()
     val cloudFavoriteIds by CineTixContainer.movieRepository.cloudFavoriteMovieIds.collectAsStateWithLifecycle()
     val readIds by userPreferences.readNotificationIds.collectAsState(initial = emptySet())
@@ -78,6 +91,13 @@ fun CineTixMainApp() {
     val latestNotification = unreadNotifications.firstOrNull() ?: liveNotifications.firstOrNull()
     val unreadNotificationsCount = unreadNotifications.size
     var showTopBanner by remember { mutableStateOf(true) }
+    var hasSeededNotifications by remember { mutableStateOf(false) }
+    var seenNotificationIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var requestedNotifPermission by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
 
     var selectedLocation by remember { mutableStateOf("Addis Ababa, Ethiopia") }
     var showLocationDialog by remember { mutableStateOf(false) }
@@ -100,6 +120,79 @@ fun CineTixMainApp() {
         NavRoutes.SNACKS,
         NavRoutes.PROFILE
     )
+
+    LaunchedEffect(isMainTabRoute, notificationsEnabled) {
+        if (isMainTabRoute && notificationsEnabled && !requestedNotifPermission) {
+            requestedNotifPermission = true
+            CineTixNotificationHelper.ensureChannel(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(liveNotifications, isRepoLoading, readIds, notificationsEnabled) {
+        if (!hasSeededNotifications) {
+            if (!isRepoLoading) {
+                seenNotificationIds = liveNotifications.map { it.id }.toSet()
+                hasSeededNotifications = true
+            }
+        } else {
+            val newlyArrived = liveNotifications.filter { item ->
+                item.id !in seenNotificationIds && !item.isRead && item.id !in readIds
+            }
+            if (newlyArrived.isNotEmpty()) {
+                seenNotificationIds = seenNotificationIds + newlyArrived.map { it.id }
+                if (notificationsEnabled) {
+                    showTopBanner = true
+                    newlyArrived.forEach { item ->
+                        CineTixNotificationHelper.showSystemNotification(
+                            context = context,
+                            notificationKey = item.id,
+                            title = item.title,
+                            message = item.message
+                        )
+                    }
+                }
+                if (newlyArrived.any {
+                        it.type.uppercase() in setOf("BOOKING", "TICKET", "PAYMENT", "SNACK", "MOVIE", "SHOWTIME", "CINEMA")
+                    }
+                ) {
+                    CineTixContainer.movieRepository.fetchHomeData()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(isMainTabRoute) {
+        if (!isMainTabRoute) return@LaunchedEffect
+        val realtimeJob = launch {
+            runCatching {
+                val channel = CineTixContainer.supabaseClient.channel("cinetix-mobile-notifications")
+                val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                    table = "notifications"
+                }
+                channel.subscribe()
+                changeFlow.collect {
+                    CineTixContainer.movieRepository.refreshNotifications()
+                }
+            }
+        }
+        try {
+            while (isActive) {
+                delay(15_000L)
+                CineTixContainer.movieRepository.refreshNotifications()
+            }
+        } finally {
+            realtimeJob.cancel()
+        }
+    }
 
     CineTixTheme(
         themeMode = currentTheme,

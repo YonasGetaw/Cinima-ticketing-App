@@ -405,6 +405,12 @@ fun CineTixNavGraph(
                                 type = "TICKET",
                                 referenceId = txRef
                             )
+                            movieRepository.addAdminNotification(
+                                title = "New Ticket Booking",
+                                message = "Booking $txRef for ${newTicket.movieTitle} (${newTicket.seatsSummary}, ${newTicket.totalPriceEtb.toInt()} ETB).",
+                                type = "BOOKING",
+                                referenceId = txRef
+                            )
                             navController.navigate(NavRoutes.TICKETS) {
                                 popUpTo(NavRoutes.HOME) { inclusive = false }
                             }
@@ -448,15 +454,39 @@ fun CineTixNavGraph(
             NotificationsScreen(
                 onBackClick = { navController.popBackStack() },
                 onNotificationClick = { notification ->
-                    if (notification.type.equals("TICKET", ignoreCase = true) ||
-                        notification.type.equals("SNACK", ignoreCase = true)
-                    ) {
-                        navController.navigate(NavRoutes.TICKETS) {
-                            popUpTo(NavRoutes.HOME) { inclusive = false }
+                    when (notification.type.uppercase()) {
+                        "TICKET", "SNACK" -> {
+                            navController.navigate(NavRoutes.TICKETS) {
+                                popUpTo(NavRoutes.HOME) { inclusive = false }
+                            }
                         }
-                    } else {
-                        navController.navigate(NavRoutes.HOME) {
-                            popUpTo(NavRoutes.HOME) { inclusive = true }
+                        "BOOKING", "PAYMENT" -> {
+                            navController.navigate(NavRoutes.BOOKINGS) {
+                                popUpTo(NavRoutes.HOME) { inclusive = false }
+                            }
+                        }
+                        "MOVIE", "SHOWTIME", "REVIEW" -> {
+                            val matched = notification.referenceId?.let { refId ->
+                                movieRepository.movies.value.firstOrNull { it.id == refId }
+                            }
+                            if (matched != null) {
+                                selectedMovie = matched
+                                navController.navigate(NavRoutes.MOVIE_DETAIL)
+                            } else {
+                                navController.navigate(NavRoutes.HOME) {
+                                    popUpTo(NavRoutes.HOME) { inclusive = true }
+                                }
+                            }
+                        }
+                        "PROFILE" -> {
+                            navController.navigate(NavRoutes.PROFILE) {
+                                popUpTo(NavRoutes.HOME) { inclusive = false }
+                            }
+                        }
+                        else -> {
+                            navController.navigate(NavRoutes.HOME) {
+                                popUpTo(NavRoutes.HOME) { inclusive = true }
+                            }
                         }
                     }
                 }

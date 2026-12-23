@@ -43,6 +43,13 @@ interface MovieRepository {
         type: String = "GENERAL",
         referenceId: String? = null
     )
+    suspend fun addAdminNotification(
+        title: String,
+        message: String,
+        type: String = "GENERAL",
+        referenceId: String? = null
+    )
+    suspend fun refreshNotifications(): Result<Unit>
     suspend fun syncMarkNotificationsRead(ids: Set<String>)
     fun addTicket(ticket: Ticket)
     fun attachSnacksToBookingRef(bookingRef: String, snacks: List<SnackOrderItem>)
