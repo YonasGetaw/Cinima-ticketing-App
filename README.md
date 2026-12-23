@@ -3,6 +3,8 @@
 CineTix is a cinema ticketing and operations platform consisting of a customer **Android mobile application** and a web **Admin Dashboard**, backed by **Supabase** and **Chapa v2**.
 
 - **Live Admin Dashboard:** https://cinetex.netlify.app
+- **Android App Download (`v1.0.0`):** [Download CineTix-v1.0.0.zip (contains APK)](https://github.com/YonasGetaw/Cinima-ticketing-App/releases/download/v1.0.0/CineTix-v1.0.0.zip) · [Release Page](https://github.com/YonasGetaw/Cinima-ticketing-App/releases/tag/v1.0.0)
+- **Release Checksum (`SHA-256`):** `c8b991c1510cd1c20ca8f53edb1de0e03f90662128afafd894595181aaf85064` *(extract `CineTix-v1.0.0.apk` from the ZIP and install on Android)*
 
 ### Test Accounts (For Validation)
 
